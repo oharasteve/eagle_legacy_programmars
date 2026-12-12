@@ -84,8 +84,8 @@ public class COBOL_DataDeclaration extends TokenSequence implements EagleRunnabl
 
 	public static class COBOL_Justified extends TokenSequence
 	{
-		public @S(10) COBOL_Keyword JUSTIFIED = new COBOL_Keyword("JUSTIFIED");
-		public @S(20) COBOL_Keyword RIGHT = new COBOL_Keyword("RIGHT");
+		public @S(10) COBOL_KeywordChoice JUSTIFIED = new COBOL_KeywordChoice("JUSTIFIED", "JUST");
+		public @S(20) @OPT COBOL_Keyword RIGHT = new COBOL_Keyword("RIGHT");
 	}
 
 	public static class COBOL_DataFieldName extends TokenChooser
@@ -115,6 +115,13 @@ public class COBOL_DataDeclaration extends TokenSequence implements EagleRunnabl
 			public @S(10) COBOL_Keyword DEPENDING = new COBOL_Keyword("DEPENDING");
 			public @S(20) COBOL_Keyword ON = new COBOL_Keyword("ON");
 			public @S(30) COBOL_Identifier_Reference index;
+			public @S(40) @OPT TokenList<COBOL_DependingOf> qualifiers;
+
+			public static class COBOL_DependingOf extends TokenSequence
+			{
+				public @S(10) COBOL_KeywordChoice OF = new COBOL_KeywordChoice("OF", "IN");
+				public @S(20) COBOL_Identifier_Reference id;
+			}
 		}
 
 		public static class COBOL_OccursTo extends TokenSequence

@@ -20,7 +20,7 @@ public class COBOL_Transform_Initialize<Lang extends AbstractLanguage, Cls exten
 			COBOL_InitializeStatement initializeStatement)
 	{
 		Expr zero = trans._target._createExpression.createNumber(0);
-		String varName = trans._transCobolData.getFullVariableName(initializeStatement.what, null);
+		String varName = trans._transCobolData.getFullVariableName(initializeStatement.what._elements.get(0).id, null);
 		Stmt asgStatement = trans._target._createStatement.createAssignment(varName,
 				null, AssignmentEnum.EQUALS, zero, null, initializeStatement);
 		return asgStatement;

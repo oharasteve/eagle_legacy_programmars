@@ -16,6 +16,7 @@ import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
+import com.eagle.tokens.TokenChooser.LAST;
 
 public class COBOL_AcceptStatement extends COBOL_AbstractStatement
 {
@@ -44,6 +45,12 @@ public class COBOL_AcceptStatement extends COBOL_AbstractStatement
 			public @S(10) COBOL_Keyword FROM = new COBOL_Keyword("FROM");
 			public @S(20) COBOL_KeywordChoice time = new COBOL_KeywordChoice("DATE", "DAY", "TIME");
 			public @S(30) @OPT COBOL_KeywordChoice format = new COBOL_KeywordChoice("YYYYMMDD", "YYYYDDD");
+		}
+
+		public @LAST static class COBOL_AcceptFromName extends TokenSequence
+		{
+			public @S(10) COBOL_Keyword FROM = new COBOL_Keyword("FROM");
+			public @S(20) COBOL_Identifier_Reference name;
 		}
 
 		public @CHOICE static class COBOL_AcceptCommand extends TokenSequence

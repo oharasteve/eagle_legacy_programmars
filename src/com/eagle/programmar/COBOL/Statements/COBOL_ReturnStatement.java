@@ -9,6 +9,7 @@ import com.eagle.programmar.COBOL.Symbols.COBOL_Identifier_Reference;
 import com.eagle.programmar.COBOL.Terminals.COBOL_Keyword;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.programmar.COBOL.COBOL_StatementOrComment;
 
 public class COBOL_ReturnStatement extends COBOL_AbstractStatement
 {
@@ -21,6 +22,6 @@ public class COBOL_ReturnStatement extends COBOL_AbstractStatement
 	{
 		public @S(10) COBOL_Keyword AT = new COBOL_Keyword("AT");
 		public @S(20) COBOL_Keyword END = new COBOL_Keyword("END");
-		public @S(30) TokenList<COBOL_Statement> endAction;
+		public @S(30) TokenList<COBOL_StatementOrComment> endAction;
 	}
 }

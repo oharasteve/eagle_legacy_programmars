@@ -47,6 +47,7 @@ import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.transform.EagleTransformableStatement;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.COBOL.COBOL_StatementOrComment;
 
 public class COBOL_CallStatement extends COBOL_AbstractStatement
 		implements EagleRunnable, EagleTransformableStatement
@@ -93,7 +94,7 @@ public class COBOL_CallStatement extends COBOL_AbstractStatement
 		public @S(10) @OPT COBOL_Keyword NOT = new COBOL_Keyword("NOT");
 		public @S(20) COBOL_Keyword ON = new COBOL_Keyword("ON");
 		public @S(30) COBOL_Keyword EXCEPTION = new COBOL_Keyword("EXCEPTION");
-		public @S(40) TokenList<COBOL_Statement> statements;
+		public @S(40) TokenList<COBOL_StatementOrComment> statements;
 	}
 	
 	@Override

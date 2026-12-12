@@ -22,6 +22,7 @@ import com.eagle.tokens.interfaces.AbstractMethod;
 import com.eagle.tokens.interfaces.AbstractStatement;
 import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.programmar.COBOL.COBOL_StatementOrComment;
 
 public class COBOL_Transform_Add<Lang extends AbstractLanguage, Cls extends AbstractClass, Stmt extends AbstractStatement, Meth extends AbstractMethod, Expr extends AbstractExpression, Var extends AbstractVariable, Type extends AbstractType>
 {
@@ -89,8 +90,10 @@ public class COBOL_Transform_Add<Lang extends AbstractLanguage, Cls extends Abst
 		}
 
 		ArrayList<Stmt> errorActions = new ArrayList<Stmt>();
-		for (COBOL_Statement oldStatement : err.actions._elements)
+		for (COBOL_StatementOrComment oldStatementOrComment : err.actions._elements)
 		{
+			if (!(oldStatementOrComment.getWhich() instanceof COBOL_Statement)) continue; // a comment line
+			COBOL_Statement oldStatement = (COBOL_Statement) oldStatementOrComment.getWhich();
 			Stmt stmt = trans._transCobolStmt.transformStatement(oldStatement);
 			errorActions.add(stmt);
 		}

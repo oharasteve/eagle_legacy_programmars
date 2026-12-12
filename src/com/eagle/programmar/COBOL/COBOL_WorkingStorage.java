@@ -19,6 +19,8 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationPeriod;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.COBOL.Statements.COBOL_ExecStatement;
+import com.eagle.programmar.COBOL.Terminals.COBOL_Comment;
 
 public class COBOL_WorkingStorage extends TokenSequence implements EagleRunnable
 {
@@ -31,6 +33,21 @@ public class COBOL_WorkingStorage extends TokenSequence implements EagleRunnable
 	{
 		public @CHOICE COBOL_Copy_Directive XXcopyBook;
 		public @CHOICE COBOL_DataDeclaration XXdeclaration;
+		public @CHOICE COBOL_ExecDeclaration XXexec;
+	}
+
+	/** EXEC SQL INCLUDE SQLCA END-EXEC. and EXEC SQL BEGIN/END DECLARE SECTION END-EXEC. in the data division. */
+	public static class COBOL_ExecDeclaration extends TokenSequence implements EagleRunnable
+	{
+		public @S(5) @OPT TokenList<COBOL_Comment> comments;
+		public @S(10) COBOL_ExecStatement exec;
+		public @S(20) @OPT PunctuationPeriod dot;
+
+		@Override
+		public void interpret(EagleInterpreter interpreter)
+		{
+			// Declares host variables the precompiler would expand; nothing to run here
+		}
 	}
 
 	@Override

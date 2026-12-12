@@ -24,6 +24,36 @@ public class COBOL_SpecialNames extends TokenSequence
 
 	public static class COBOL_SpecialName extends TokenChooser
 	{
+		public @CHOICE static class COBOL_SpecialNameAlphabet extends TokenSequence
+		{
+			public @S(10) COBOL_Keyword ALPHABET = new COBOL_Keyword("ALPHABET");
+			public @S(20) COBOL_Identifier_Reference name;
+			public @S(30) @OPT COBOL_Keyword IS = new COBOL_Keyword("IS");
+			public @S(40) COBOL_AlphabetValue value;
+
+			public static class COBOL_AlphabetValue extends TokenChooser
+			{
+				public @CHOICE COBOL_KeywordChoice XXstandard = new COBOL_KeywordChoice("STANDARD-1", "STANDARD-2",
+						"NATIVE", "EBCDIC", "ASCII");
+				public @CHOICE COBOL_Identifier_Reference XXname;
+			}
+		}
+
+		public @CHOICE static class COBOL_SpecialNameDecimalPoint extends TokenSequence
+		{
+			public @S(10) COBOL_Keyword DECIMALPOINT = new COBOL_Keyword("DECIMAL-POINT");
+			public @S(20) @OPT COBOL_Keyword IS = new COBOL_Keyword("IS");
+			public @S(30) COBOL_Keyword COMMA = new COBOL_Keyword("COMMA");
+		}
+
+		/** SYSIN IS INPUT-NAME, SYSOUT IS PRINTER, C01 IS TOP-OF-PAGE ... tried after the specific clauses. */
+		public @LAST static class COBOL_SpecialNameMnemonic extends TokenSequence
+		{
+			public @S(10) COBOL_Identifier_Reference environmentName;
+			public @S(20) COBOL_Keyword IS = new COBOL_Keyword("IS");
+			public @S(30) COBOL_Identifier_Reference mnemonicName;
+		}
+
 		public @CHOICE static class COBOL_SpecialNameCursor extends TokenSequence
 		{
 			public @S(10) COBOL_Keyword CURSOR = new COBOL_Keyword("CURSOR");

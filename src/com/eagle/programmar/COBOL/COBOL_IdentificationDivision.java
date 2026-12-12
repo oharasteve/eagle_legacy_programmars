@@ -101,7 +101,7 @@ public class COBOL_IdentificationDivision extends TokenSequence
 		public @S(10) COBOL_KeywordChoice entryWord = new COBOL_KeywordChoice("AUTHOR", "INSTALLATION",
 				"DATE-WRITTEN", "DATE-COMPILED", "SECURITY");
 		public @S(20) @OPT PunctuationPeriod dot;
-		public @S(30) TokenList<COBOL_CommentToEndOfLine> comments;
+		public @S(30) @OPT TokenList<COBOL_CommentToEndOfLine> comments;
 	}
 
 	public static class COBOL_Program_Subname extends TokenSequence

@@ -14,6 +14,8 @@ import com.eagle.tokens.TerminalToken;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.programmar.COBOL.Terminals.COBOL_PseudoText;
+import com.eagle.tokens.TokenChooser.FIRST;
 
 public class COBOL_CopyStatement extends COBOL_AbstractStatement
 {
@@ -35,9 +37,15 @@ public class COBOL_CopyStatement extends COBOL_AbstractStatement
 
 		public static class COBOL_CopyReplace extends TokenSequence
 		{
-			public @S(10) COBOL_Expression from;
+			public @S(10) COBOL_CopyReplaceText from;
 			public @S(20) COBOL_Keyword BY = new COBOL_Keyword("BY");
-			public @S(30) COBOL_Expression to;
+			public @S(30) COBOL_CopyReplaceText to;
+		}
+
+		public static class COBOL_CopyReplaceText extends TokenChooser
+		{
+			public @FIRST COBOL_PseudoText XXpseudoText;
+			public @CHOICE COBOL_Expression XXexpr;
 		}
 	}
 

@@ -32,6 +32,7 @@ public class COBOL_ComputeStatement extends COBOL_AbstractStatement
 	public @S(40) @OPT COBOL_Keyword ROUNDED = new COBOL_Keyword("ROUNDED");
 	public @S(50) PunctuationEquals equals;
 	public @S(60) COBOL_Expression expr;
+	public @S(70) @OPT COBOL_Keyword ENDCOMPUTE = new COBOL_Keyword("END-COMPUTE");
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)

@@ -16,6 +16,7 @@ import com.eagle.programmar.COBOL.Statements.COBOL_DeleteStatement;
 import com.eagle.programmar.COBOL.Statements.COBOL_DisplayStatement;
 import com.eagle.programmar.COBOL.Statements.COBOL_DivideStatement;
 import com.eagle.programmar.COBOL.Statements.COBOL_EvaluateStatement;
+import com.eagle.programmar.COBOL.Statements.COBOL_ExecStatement;
 import com.eagle.programmar.COBOL.Statements.COBOL_ExitStatement;
 import com.eagle.programmar.COBOL.Statements.COBOL_GenerateStatement;
 import com.eagle.programmar.COBOL.Statements.COBOL_GoBackStatement;
@@ -66,6 +67,7 @@ public class COBOL_Statement extends TokenChooser implements AbstractStatement
 	public @CHOICE COBOL_DivideStatement XXdivideStatement;
 	public @CHOICE COBOL_ExitStatement XXexitStatement;
 	public @CHOICE COBOL_EvaluateStatement XXevaluateStatement;
+	public @CHOICE COBOL_ExecStatement XXexecStatement;
 	public @CHOICE COBOL_GenerateStatement XXgenerateStatement;
 	public @CHOICE COBOL_GoStatement XXgoStatement;
 	public @CHOICE COBOL_GoBackStatement XXgoBackStatement;

@@ -12,6 +12,7 @@ import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.punctuation.PunctuationComma;
+import com.eagle.programmar.COBOL.COBOL_StatementOrComment;
 
 public class COBOL_MultiplyStatement extends COBOL_AbstractStatement
 {
@@ -54,6 +55,6 @@ public class COBOL_MultiplyStatement extends COBOL_AbstractStatement
 		public @S(10) COBOL_Keyword ON = new COBOL_Keyword("ON");
 		public @S(20) COBOL_Keyword SIZE = new COBOL_Keyword("SIZE");
 		public @S(30) COBOL_Keyword ERROR = new COBOL_Keyword("ERROR");
-		public @S(40) TokenList<COBOL_Statement> actions;
+		public @S(40) TokenList<COBOL_StatementOrComment> actions;
 	}
 }

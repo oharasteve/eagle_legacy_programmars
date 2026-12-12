@@ -39,6 +39,7 @@ public class COBOL_VariableExpression extends PrimaryOperator
 		public @S(10) COBOL_Identifier_Reference id;
 		public @S(20) @OPT TokenList<COBOL_Subscript> subscripts;
 		public @S(30) @OPT TokenList<COBOL_OfVariableRef> ofLists;
+		public @S(40) @OPT TokenList<COBOL_Subscript> qualifiedSubscripts; // x OF y (1:2)
 
 		public static class COBOL_OfVariableRef extends TokenSequence
 		{

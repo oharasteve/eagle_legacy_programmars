@@ -34,7 +34,7 @@ public class COBOL_Picture_Value extends TokenChooser
 
 		public static class COBOL_ThruLiteral extends TokenSequence
 		{
-			public @S(10) COBOL_Keyword thru = new COBOL_Keyword("THRU");
+			public @S(10) COBOL_KeywordChoice thru = new COBOL_KeywordChoice("THRU", "THROUGH");
 			public @S(20) COBOL_Literal literal;
 		}
 	}
@@ -43,6 +43,13 @@ public class COBOL_Picture_Value extends TokenChooser
 	{
 		public @S(10) @OPT PunctuationComma comma;
 		public @S(20) COBOL_Number number;
+		public @S(30) @OPT COBOL_ThruNumber thru;
+
+		public static class COBOL_ThruNumber extends TokenSequence
+		{
+			public @S(10) COBOL_KeywordChoice thru = new COBOL_KeywordChoice("THRU", "THROUGH");
+			public @S(20) COBOL_Number number;
+		}
 	}
 
 	public @CHOICE static class COBOL_Picture_Value_HexNumber extends TokenSequence

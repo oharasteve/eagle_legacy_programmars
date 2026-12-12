@@ -35,6 +35,7 @@ import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.transform.EagleTransformableStatement;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.COBOL.Expressions.COBOL_VariableExpression.COBOL_VariableRef.COBOL_OfVariableRef;
 
 public class COBOL_StringStatement extends COBOL_AbstractStatement
 		implements EagleRunnable, EagleTransformableStatement
@@ -49,7 +50,9 @@ public class COBOL_StringStatement extends COBOL_AbstractStatement
 
 	public static class COBOL_StringWhat extends TokenSequence
 	{
+		public @S(5) @OPT TokenList<COBOL_Comment> comments;
 		public @S(10) COBOL_Expression expr;
+		public @S(15) @OPT PunctuationComma comma;
 		public @S(20) @OPT COBOL_StringDelimited delimit;
 
 		public static class COBOL_StringDelimited extends TokenSequence
@@ -78,6 +81,7 @@ public class COBOL_StringStatement extends COBOL_AbstractStatement
 	{
 		public @S(10) @OPT PunctuationComma comma;
 		public @S(20) COBOL_Identifier_Reference intoVar;
+		public @S(25) @OPT TokenList<COBOL_OfVariableRef> qualifiers;
 		public @S(30) @OPT COBOL_StringCount count;
 
 		public static class COBOL_StringCount extends TokenSequence

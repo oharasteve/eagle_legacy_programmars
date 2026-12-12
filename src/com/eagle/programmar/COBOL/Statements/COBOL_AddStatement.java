@@ -29,6 +29,7 @@ import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.transform.EagleTransformableStatementList;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.COBOL.COBOL_StatementOrComment;
 
 public class COBOL_AddStatement extends COBOL_AbstractStatement
 		implements EagleRunnable, EagleTransformableStatementList
@@ -87,7 +88,7 @@ public class COBOL_AddStatement extends COBOL_AbstractStatement
 		public @S(20) COBOL_Keyword ON = new COBOL_Keyword("ON");
 		public @S(30) COBOL_Keyword SIZE = new COBOL_Keyword("SIZE");
 		public @S(40) COBOL_Keyword ERROR = new COBOL_Keyword("ERROR");
-		public @S(50) TokenList<COBOL_Statement> actions;
+		public @S(50) TokenList<COBOL_StatementOrComment> actions;
 	}
 
 	@Override

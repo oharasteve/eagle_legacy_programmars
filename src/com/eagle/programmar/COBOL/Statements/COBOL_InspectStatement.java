@@ -45,6 +45,7 @@ public class COBOL_InspectStatement extends COBOL_AbstractStatement
 			public static class COBOL_InspectConvert extends TokenChooser
 			{
 				public @CHOICE COBOL_Literal XXliteral;
+				public @LAST COBOL_Identifier_Reference XXidentifier;
 				public @CHOICE COBOL_KeywordChoice XXcases = new COBOL_KeywordChoice("LOWER-CASE", "LowerCase",
 						"UPPER-CASE", "UpperCase");
 			}
@@ -59,7 +60,7 @@ public class COBOL_InspectStatement extends COBOL_AbstractStatement
 			{
 				public @S(10) COBOL_Identifier_Reference var;
 				public @S(20) COBOL_Keyword FOR = new COBOL_Keyword("FOR");
-				public @S(30) COBOL_InpsectTallyingWhat forWhat;
+				public @S(30) TokenList<COBOL_InpsectTallyingWhat> forWhat;
 			}
 
 			public static class COBOL_InpsectTallyingWhat extends TokenChooser

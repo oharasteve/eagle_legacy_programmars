@@ -41,7 +41,7 @@ public class COBOL_FileSelect extends TokenSequence
 		{
 			public @S(10) COBOL_Keyword ORGANIZATION = new COBOL_Keyword("ORGANIZATION");
 			public @S(20) @OPT COBOL_Keyword IS = new COBOL_Keyword("IS");
-			public @S(30) @OPT COBOL_Keyword LINE = new COBOL_Keyword("LINE");
+			public @S(30) @OPT COBOL_KeywordChoice LINE = new COBOL_KeywordChoice("LINE", "BINARY", "RECORD");
 			public @S(40) COBOL_KeywordChoice organization = new COBOL_KeywordChoice("INDEXED", "SEQUENTIAL",
 					"RELATIVE");
 		}
