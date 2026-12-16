@@ -3,19 +3,26 @@
 
 package com.eagle.programmar.Lisp.Functions;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+
 import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.metrics.CallMetrics;
+import com.eagle.metrics.ReturnMetrics;
 import com.eagle.programmar.Lisp.Lisp_Expression;
 import com.eagle.programmar.Lisp.Lisp_Syntax;
+import com.eagle.programmar.Lisp.Lisp_Transform;
 import com.eagle.programmar.Lisp.Symbols.Lisp_Function_Definition;
 import com.eagle.programmar.Lisp.Symbols.Lisp_Parameter_Definition;
 import com.eagle.programmar.Lisp.Terminals.Lisp_Keyword;
 import com.eagle.scope.EagleScope;
 import com.eagle.scope.EagleScope.EagleScopeInterface;
 import com.eagle.tokens.AbstractFunction;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
@@ -51,6 +58,7 @@ public class Lisp_DefunFunction extends PrimaryOperator
 
 	public @SKIP CallMetrics _callMetrics = null;
 	public @SKIP ArgumentsMetrics _argumentsMetrics = null;
+	public @SKIP ReturnMetrics _returnMetrics = null;
 
 	private @SKIP EagleScope _scope = new EagleScope(this, Lisp_Syntax.IS_CASE_SENSITIVE);
 
@@ -73,12 +81,55 @@ public class Lisp_DefunFunction extends PrimaryOperator
 		{
 			_argumentsMetrics = new ArgumentsMetrics(interpreter._metrics, id.getValue(), id);
 		}
+		if (_returnMetrics == null)
+		{
+			_returnMetrics = new ReturnMetrics(interpreter._metrics, id.getValue(), id);
+		}
 	}
 
 	@Override
 	public void transformFunction(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
-		// TODO Auto-generated method stub
+		TypeEnum metricRetType = transformer.findReturnMetric(id);
+		AbstractType newReturnType = generator.transformType(metricRetType, null, id);
+
+		String fnName = id.getValue();
+		generator.addMethod(newReturnType, fnName, this);
+		generator.addMethodName(fnName);
+		if (VERBOSE)
+		{
+			System.out.println("** Found Lisp function " + fnName);
+		}
+
+		ArrayList<TypeEnum> argTypes = transformer.findArgumentsMetric(id);
+		LinkedHashMap<String, ArrayList<AbstractToken>> vars = new LinkedHashMap<String, ArrayList<AbstractToken>>();
+		Lisp_Transform.collectVariables(body, vars);
+
+		if (parameters != null && parameters.isPresent())
+		{
+			for (int i = 0; i < parameters.size(); i++)
+			{
+				Lisp_ParamDef param = parameters._elements.get(i);
+				AbstractType paramType = null;
+				if (argTypes != null && i < argTypes.size())
+				{
+					paramType = generator.transformType(argTypes.get(i), null, param);
+				}
+				String paramName = param.parameter.getValue();
+				generator.addMethodParameter(paramType, paramName);
+				vars.remove(paramName.toLowerCase());
+			}
+		}
+
+		Lisp_Transform.declareVariables(transformer, generator, vars, this);
+
+		boolean wantValue = metricRetType != null && metricRetType != TypeEnum.VOID;
+		for (AbstractStatement stmt : Lisp_Transform.transformBody(transformer, generator, body, wantValue))
+		{
+			generator.addStatement(stmt, this);
+		}
+
+		generator.doneMethod();
 	}
 }
