@@ -34,10 +34,10 @@ public class TCL_LogicalAndExpression extends PrecedenceOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		boolean leftValue = interpreter.getBoolValue(left);
+		boolean leftValue = TCL_Expression.isTrue(interpreter, left);
 		if (leftValue)
 		{
-			boolean rightValue = interpreter.getBoolValue(right);
+			boolean rightValue = TCL_Expression.isTrue(interpreter, right);
 			interpreter.pushBool(rightValue);
 		}
 		else

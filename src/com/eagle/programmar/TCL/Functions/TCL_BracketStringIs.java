@@ -5,6 +5,7 @@ package com.eagle.programmar.TCL.Functions;
 
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.programmar.TCL.TCL_Expression;
 import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.programmar.TCL.Terminals.TCL_KeywordChoice;
@@ -58,11 +59,11 @@ public class TCL_BracketStringIs extends PrimaryOperator implements EagleRunnabl
 		case "double":
 			return t.matches("[+-]?(0[xX][0-9a-fA-F]+|([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?)");
 		case "boolean":
-			return isTrue(t) || isFalse(t);
+			return TCL_Expression.booleanWord(t) != null;
 		case "true":
-			return isTrue(t);
+			return TCL_Expression.booleanWord(t) == Boolean.TRUE;
 		case "false":
-			return isFalse(t);
+			return TCL_Expression.booleanWord(t) == Boolean.FALSE;
 		default:
 			break;
 		}
@@ -98,16 +99,5 @@ public class TCL_BracketStringIs extends PrimaryOperator implements EagleRunnabl
 			if (!ok) return false;
 		}
 		return true;
-	}
-
-	// Tcl's boolean words, and their abbreviations
-	private static boolean isTrue(String t)
-	{
-		return t.matches("(?i)1|t(r(ue?)?)?|y(es?)?|on");
-	}
-
-	private static boolean isFalse(String t)
-	{
-		return t.matches("(?i)0|f(a(l(se?)?)?)?|no?|off?");
 	}
 }

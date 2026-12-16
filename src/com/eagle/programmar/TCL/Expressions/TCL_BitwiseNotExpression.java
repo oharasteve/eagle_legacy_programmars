@@ -25,8 +25,8 @@ public class TCL_BitwiseNotExpression extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		boolean value = interpreter.getBoolValue(expr);
-		interpreter.pushBool(!value);
+		int value = interpreter.getIntValue(expr);
+		interpreter.pushInt(~value);	// Shane branch, Dec 2026: ~ flips the bits, ~5 is -6
 	}
 
 	@Override

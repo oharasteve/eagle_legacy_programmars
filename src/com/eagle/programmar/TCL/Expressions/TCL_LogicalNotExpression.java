@@ -6,6 +6,7 @@ package com.eagle.programmar.TCL.Expressions;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.programmar.TCL.TCL_Expression;
 import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Punctuation;
 import com.eagle.tokens.PrimaryOperator;
@@ -25,7 +26,7 @@ public class TCL_LogicalNotExpression extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		boolean val = interpreter.getBoolValue(expr);
+		boolean val = TCL_Expression.isTrue(interpreter, expr);
 		interpreter.pushBool(!val);
 	}
 

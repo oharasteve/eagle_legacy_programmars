@@ -37,6 +37,9 @@ import com.eagle.programmar.TCL.Terminals.TCL_BraceWord;
 import com.eagle.programmar.TCL.Terminals.TCL_HexNumber;
 import com.eagle.programmar.TCL.Terminals.TCL_Literal;
 import com.eagle.programmar.TCL.Terminals.TCL_Number;
+import com.eagle.interpret.EagleInterpreter;
+import com.eagle.math.EagleValue;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrecedenceChooser;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.PrecedenceOperator.AllowedPrecedence;
@@ -54,6 +57,30 @@ public class TCL_Expression extends PrecedenceChooser implements AbstractExpress
 	public TCL_Expression(PrecedenceOperator token, AllowedPrecedence allowed)
 	{
 		super(_operators, allowed, token.getClass());
+	}
+
+	// Shane branch, Dec 2026: Tcl's idea of true, for conditions and && || !
+	// A number is true unless zero; yes/no, true/false, on/off and their abbreviations are booleans.
+	public static boolean isTrue(EagleInterpreter interpreter, AbstractToken expr)
+	{
+		EagleValue value = interpreter.getEagleValue(expr);
+		if (!value.isString()) return value.forceBooleanValue();
+
+		String s = value.forceStringValue().trim();
+		Boolean bool = booleanWord(s);
+		if (bool != null) return bool.booleanValue();
+		if (s.matches("[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?"))
+		{
+			return Double.parseDouble(s) != 0.0;
+		}
+		throw new RuntimeException("expected boolean value but got \"" + s + "\"");
+	}
+
+	public static Boolean booleanWord(String s)
+	{
+		if (s.matches("(?i)1|t(r(ue?)?)?|y(es?)?|on")) return Boolean.TRUE;
+		if (s.matches("(?i)0|f(a(l(se?)?)?)?|no?|off?")) return Boolean.FALSE;
+		return null;
 	}
 
 	//

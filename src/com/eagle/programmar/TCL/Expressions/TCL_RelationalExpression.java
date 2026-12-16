@@ -3,6 +3,9 @@
 
 package com.eagle.programmar.TCL.Expressions;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.RelationalEnum;
 import com.eagle.interpret.EagleInterpreter;
@@ -11,6 +14,7 @@ import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator2Metrics;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_List;
 import com.eagle.programmar.TCL.Terminals.TCL_KeywordChoice;
 import com.eagle.programmar.TCL.Terminals.TCL_PunctuationChoice;
 import com.eagle.tokens.PrecedenceOperator;
@@ -52,48 +56,68 @@ public class TCL_RelationalExpression extends PrecedenceOperator
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
 
-		if (leftValue.isString() || rightValue.isString())
+		// eq ne lt le gt ge always compare strings.
+		// The other operators compare numbers when both sides are numbers, else strings.
+		String op = oper.toLowerCase();
+		int cmp;
+		if (op.matches("[a-z]+") || !isNumber(leftValue) || !isNumber(rightValue))
 		{
-			String leftStr = leftValue.forceStringValue();
-			String rightStr = rightValue.forceStringValue();
-			switch (oper.toLowerCase())
-			{
-			case "==", "eq":
-				interpreter.pushBool(leftStr.equals(rightStr));
-				return;
-			case "!=", "ne":
-				interpreter.pushBool(!leftStr.equals(rightStr));
-				return;
-			}
+			cmp = TCL_List.toStr(leftValue).compareTo(TCL_List.toStr(rightValue));
 		}
 		else
 		{
-			int leftInt = leftValue.forceIntegerValue();
-			int rightInt = rightValue.forceIntegerValue();
-			switch (oper.toLowerCase())
-			{
-			case "==", "eq":
-				interpreter.pushBool(leftInt == rightInt);
-				return;
-			case "<>", "!=", "ne":
-				interpreter.pushBool(leftInt != rightInt);
-				return;
-			case "<", "lt":
-				interpreter.pushBool(leftInt < rightInt);
-				return;
-			case "<=", "le":
-				interpreter.pushBool(leftInt <= rightInt);
-				return;
-			case ">", "gt":
-				interpreter.pushBool(leftInt > rightInt);
-				return;
-			case ">=", "ge":
-				interpreter.pushBool(leftInt >= rightInt);
-				return;
-			}
+			cmp = toNumber(leftValue).compareTo(toNumber(rightValue));
+		}
+
+		switch (op)
+		{
+		case "==", "eq":
+			interpreter.pushBool(cmp == 0);
+			return;
+		case "<>", "!=", "ne":
+			interpreter.pushBool(cmp != 0);
+			return;
+		case "<", "lt":
+			interpreter.pushBool(cmp < 0);
+			return;
+		case "<=", "le":
+			interpreter.pushBool(cmp <= 0);
+			return;
+		case ">", "gt":
+			interpreter.pushBool(cmp > 0);
+			return;
+		case ">=", "ge":
+			interpreter.pushBool(cmp >= 0);
+			return;
 		}
 
 		throw new RuntimeException("Unexpected relational operator: " + oper);
+	}
+
+	private static boolean isNumber(EagleValue value)
+	{
+		if (value.isInteger() || value.isDouble() || value.isBoolean()) return true;
+		if (value.isArray()) return false;
+		return toNumber(value) != null;
+	}
+
+	// A string that Tcl would read as a number, allowing white space around it
+	private static BigDecimal toNumber(EagleValue value)
+	{
+		if (value.isInteger() || value.isBoolean()) return BigDecimal.valueOf(value.forceIntegerValue());
+		if (value.isDouble()) return BigDecimal.valueOf(value.forceDoubleValue());
+
+		String s = value.forceStringValue().trim();
+		if (s.matches("[+-]?0[xX][0-9a-fA-F]+"))
+		{
+			BigInteger hex = new BigInteger(s.replaceFirst("^[+-]?0[xX]", ""), 16);
+			return new BigDecimal(s.startsWith("-") ? hex.negate() : hex);
+		}
+		if (s.matches("[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?"))
+		{
+			return new BigDecimal(s);
+		}
+		return null;
 	}
 
 	@Override

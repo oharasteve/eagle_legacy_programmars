@@ -10,6 +10,7 @@ import com.eagle.generate.BuiltInEnum;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_KeywordChoice;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -28,6 +29,15 @@ public class TCL_BuiltIns extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		// Shane branch, Dec 2026: as a word of a command, true is just the string true,
+		// which Tcl also takes as true in a condition
+		String word = builtinConstant.toString();
+		if (getParent() instanceof TCL_Word && !word.startsWith("$"))
+		{
+			interpreter.pushStr(word);
+			return;
+		}
+
 		switch (builtinConstant.toString().toLowerCase())
 		{
 		case "false", "$false":
