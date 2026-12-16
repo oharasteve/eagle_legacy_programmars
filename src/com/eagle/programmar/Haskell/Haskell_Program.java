@@ -87,7 +87,7 @@ public class Haskell_Program extends AbstractLanguage
 						EagleTransformableFunction transformable = (EagleTransformableFunction) stmt.getWhich();
 						transformable.transformFunction(transformer, generator);
 					}
-					if (which instanceof Haskell_MainFunction)
+					if (stmt.getWhich() instanceof Haskell_MainFunction)
 					{
 						needCallToMain = true;
 					}

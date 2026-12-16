@@ -3,14 +3,23 @@
 
 package com.eagle.programmar.Haskell.Functions;
 
+import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.SubstringECEnum;
+import com.eagle.generate.SubstringSCEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.Haskell.Haskell_Expression;
 import com.eagle.programmar.Haskell.Terminals.Haskell_Keyword;
 import com.eagle.tokens.PrimaryOperator;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformableExpression;
+import com.eagle.transform.EagleTransformer;
 
 public class Haskell_DropFunction extends PrimaryOperator
-		implements EagleRunnable // , EagleTransformableExpression
+		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) Haskell_Keyword DROP = new Haskell_Keyword("drop");
 	public @S(20) Haskell_Expression scExpr;
@@ -24,11 +33,14 @@ public class Haskell_DropFunction extends PrimaryOperator
 		interpreter.pushStr(str.substring(sc));
 	}
 
-//	@Override
-//	public AbstractExpression transformExpression(EagleTransformer transformer,
-//			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
-//	{
-//		AbstractExpression theExpr = transformer.transformExpression(generator, expr);
-//		return generator.newStringFunction(null, theExpr, this);
-//	}
+	// Added on the shane branch, Dec 2026: drop n s is the rest of s after its first n characters
+	@Override
+	public AbstractExpression transformExpression(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		AbstractExpression sc = transformer.transformExpression(generator, scExpr);
+		AbstractExpression str = transformer.transformExpression(generator, strExpr);
+		return generator.newSubstringFunction(str, sc, SubstringSCEnum.FIRST_CHAR_IS_ZERO,
+				SubstringECEnum.TO_END, null, false, this);
+	}
 }

@@ -5,24 +5,34 @@ package com.eagle.programmar.Haskell.Statements;
 
 import java.util.ArrayList;
 
+import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.RelationalEnum;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleInteger;
 import com.eagle.programmar.Haskell.Haskell_Expression;
 import com.eagle.programmar.Haskell.Haskell_Variable;
 import com.eagle.programmar.Haskell.Expressions.Haskell_RangeExpression;
+import com.eagle.programmar.Haskell.Expressions.Haskell_TupleExpression;
 import com.eagle.programmar.Haskell.Symbols.Haskell_Identifier_Reference;
 import com.eagle.programmar.Haskell.Terminals.Haskell_Keyword;
 import com.eagle.programmar.Haskell.Terminals.Haskell_Punctuation;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationBackSlash;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
+import com.eagle.transform.EagleTransformableStatement;
+import com.eagle.transform.EagleTransformer;
 
 public class Haskell_MapMStatement extends TokenSequence
-		implements EagleRunnable // , EagleTransformableStatementList
+		implements EagleRunnable, EagleTransformableStatement
 {
 	// mapM_ (\k -> testFromRoman (snd (toRoman k)) k False) [1..3999]
 	public @S(10) Haskell_Keyword MAPM = new Haskell_Keyword("mapM_");
@@ -59,5 +69,27 @@ public class Haskell_MapMStatement extends TokenSequence
 			}
 			func.call(interpreter, fnName, args);
 		}
+	}
+
+	// Added on the shane branch, Dec 2026: mapM_ (\k -> f args) [a..b] calls f for each k from a to b
+	@Override
+	public AbstractStatement transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		String fnName = funcName.getValue();
+		ArrayList<AbstractExpression> args = new ArrayList<AbstractExpression>();
+		for (Haskell_Expression expr : arguments._elements)
+		{
+			args.add(Haskell_TupleExpression.transformElement(transformer, generator, expr, 0));
+		}
+		ArrayList<TypeEnum> types = transformer.findArgumentsMetricForFunction(fnName);
+		AbstractExpression call = generator.newMethodInvocation(generator.newVariable(fnName), args, types, funcName);
+
+		ArrayList<AbstractStatement> actions = new ArrayList<AbstractStatement>();
+		actions.add(generator.newExpressionStatement(call, this));
+		AbstractExpression first = transformer.transformExpression(generator, rangeExpr.start);
+		AbstractExpression last = transformer.transformExpression(generator, rangeExpr.stop);
+		return generator.newForRangeStatement(generator.newVariable(variable.id.getValue()), TypeEnum.VOID,
+				first, RelationalEnum.LESS_EQUALS, last, null, actions, this);
 	}
 }

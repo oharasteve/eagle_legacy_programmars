@@ -8,6 +8,7 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.Haskell.Haskell_Expression;
+import com.eagle.programmar.Haskell.Expressions.Haskell_ParenthesizedExpression;
 import com.eagle.programmar.Haskell.Terminals.Haskell_Keyword;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenSequence;
@@ -52,6 +53,16 @@ public class Haskell_ReturnStatement extends TokenSequence
 	public AbstractStatement transformStatement(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
+		// return () in a do block does nothing (shane branch, Dec 2026)
+		if (expression != null && expression.isPresent()
+				&& expression.getWhich() instanceof Haskell_ParenthesizedExpression)
+		{
+			Haskell_ParenthesizedExpression paren = (Haskell_ParenthesizedExpression) expression.getWhich();
+			if (paren.expressions == null || !paren.expressions.isPresent() || paren.expressions.size() == 0)
+			{
+				return null;
+			}
+		}
 		AbstractExpression expr = transformer.transformExpression(generator, expression);
 		return generator.newReturnStatement(expr, this);
 	}

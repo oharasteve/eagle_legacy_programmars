@@ -4,10 +4,13 @@
 package com.eagle.programmar.Haskell.Functions;
 
 import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.SubstringSCEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.Haskell.Haskell_Expression;
+import com.eagle.programmar.Haskell.Expressions.Haskell_ParenthesizedExpression;
 import com.eagle.programmar.Haskell.Terminals.Haskell_Keyword;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -35,7 +38,19 @@ public class Haskell_IsPrefixOfFunction extends PrimaryOperator
 	public AbstractExpression transformExpression(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
-		AbstractExpression thePre = transformer.transformExpression(generator, prefix);
+		AbstractExpression thePre = transformer.transformExpression(generator,
+				Haskell_ParenthesizedExpression.unwrap(prefix));
+
+		// isPrefixOf p (drop n s) is "s starts with p at n" (shane branch, Dec 2026)
+		AbstractToken which = Haskell_ParenthesizedExpression.unwrap(expr).getWhich();
+		if (which instanceof Haskell_DropFunction)
+		{
+			Haskell_DropFunction drop = (Haskell_DropFunction) which;
+			AbstractExpression theStr = transformer.transformExpression(generator, drop.strExpr);
+			AbstractExpression theSC = transformer.transformExpression(generator, drop.scExpr);
+			return generator.newStartsWithFunction(theStr, thePre, theSC, SubstringSCEnum.FIRST_CHAR_IS_ZERO, this);
+		}
+
 		AbstractExpression theExpr = transformer.transformExpression(generator, expr);
 		return generator.newStartsWithFunction(theExpr, thePre, null, null, this);
 	}

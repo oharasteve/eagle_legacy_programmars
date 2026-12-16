@@ -68,7 +68,8 @@ public class Haskell_MainFunction extends TokenSequence
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
 		AbstractType noType = generator.transformType(TypeEnum.VOID, null, null);
-		generator.addMethod(noType, "main", this);
+		generator.addMethod(noType, generator.mainName(), this);
+		generator.addMainArgs();	// For java and C# but not for Python or Rust
 
 		addLocalVars(transformer, generator);
 		
