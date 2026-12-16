@@ -23,6 +23,8 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.programmar.Javascript.Javascript_Expression;
 
 public class Javascript_PostIncrementExpression extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
@@ -67,5 +69,15 @@ public class Javascript_PostIncrementExpression extends PrimaryOperator
 			else rt.setIndex(receiver, rt.eval(((com.eagle.programmar.Javascript.Javascript_Subscript) last).expr), next);
 		}
 		interpreter.pushEagleValue(prev);
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Expression generateIncrement(Javascript_Variable var, IncrementEnum oper, AbstractToken source)
+	{
+		Javascript_PostIncrementExpression incr = new Javascript_PostIncrementExpression();
+		incr.var = var;
+		incr.operator.setValue(oper == IncrementEnum.INCREMENT ? "++" : "--");
+		incr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(incr);
 	}
 }

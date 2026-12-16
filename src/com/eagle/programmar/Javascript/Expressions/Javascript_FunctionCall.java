@@ -36,13 +36,17 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.programmar.Javascript.Terminals.Javascript_Literal;
+import com.eagle.programmar.Javascript.Functions.Javascript_StringFunction;
+import com.eagle.generate.AdditiveEnum;
 
 public class Javascript_FunctionCall extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) Javascript_Variable functionName;
 	public @S(15) @OPT @NOSPACE TS_TypeArguments typeArguments;
-	public @S(20) Javascript_ParenthesizedExpression arguments;
+	public @S(20) @NOSPACE Javascript_ParenthesizedExpression arguments;
 	public @S(30) @OPT @NOSPACE TokenList<Javascript_ParenthesizedExpression> moreCalls; // twice(f)(3) (Oct 2026)
 
 	@Override
@@ -119,5 +123,84 @@ public class Javascript_FunctionCall extends PrimaryOperator
 		if (JsRuntime.has(moreCalls))
 			for (Javascript_ParenthesizedExpression more : moreCalls._elements) result = rt.call(result, JsValues.undefined(), rt.args(more.expressions), this);
 		interpreter.pushEagleValue(result);
+	}
+
+	// Added on the shane branch, Dec 2026: calls and printing, for the TypeScript_Generator
+	public static Javascript_Expression generateInvocation(Javascript_Variable var,
+			ArrayList<Javascript_Expression> args, ArrayList<TypeEnum> types, AbstractToken source)
+	{
+		Javascript_FunctionCall call = new Javascript_FunctionCall();
+		call.functionName = var;
+		call.arguments = Javascript_ParenthesizedExpression.generateArguments(args);
+		call.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(call);
+	}
+
+	// Is this a call to Math.trunc (for example)?
+	public static boolean isCallTo(Javascript_Expression expr, String name)
+	{
+		if (expr == null || !(expr.getWhich() instanceof Javascript_FunctionCall)) return false;
+		Javascript_FunctionCall call = (Javascript_FunctionCall) expr.getWhich();
+		return name.equals(Javascript_Variable.dottedName(call.functionName));
+	}
+
+	public static Javascript_Expression generatePrintFunc1(Javascript_Expression line, TypeEnum type,
+			boolean newLine, boolean toErr, AbstractToken source)
+	{
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		String function;
+		if (newLine)
+		{
+			function = toErr ? "console.error" : "console.log";
+			if (line != null)
+			{
+				args.add(line);
+			}
+		}
+		else
+		{
+			// Without the newline, it is the stream's write, and that takes only a string
+			function = toErr ? "process.stderr.write" : "process.stdout.write";
+			if (line == null)
+			{
+				line = Javascript_Literal.generateLiteralExpression("", source);
+			}
+			args.add(Javascript_StringFunction.generateString(type, line, source));
+		}
+		return generateInvocation(Javascript_Variable.newVariable(function), args, null, source);
+	}
+
+	public static Javascript_Expression generatePrintFunc(ArrayList<Javascript_Expression> pieces,
+			ArrayList<TypeEnum> types, boolean newLine, boolean toErr, AbstractToken source)
+	{
+		Javascript_Expression line;
+		TypeEnum lineType = TypeEnum.STRING;
+		if (pieces.size() == 0)
+		{
+			line = Javascript_Literal.generateLiteralExpression("", null);
+		}
+		else if (pieces.size() == 1)
+		{
+			line = pieces.get(0);
+			lineType = typeOf(types, 0);
+		}
+		else
+		{
+			// The first piece is made a string, so that + joins the pieces instead of adding them
+			line = Javascript_StringFunction.generateString(typeOf(types, 0), pieces.get(0), source);
+			for (int i = 1; i < pieces.size(); i++)
+			{
+				Javascript_Expression piece = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(pieces.get(i), source);
+				line = Javascript_AdditiveExpression.generateAdditive(null, line, AdditiveEnum.PLUS, piece, source);
+			}
+		}
+
+		return generatePrintFunc1(line, lineType, newLine, toErr, source);
+	}
+
+	private static TypeEnum typeOf(ArrayList<TypeEnum> types, int i)
+	{
+		if (types == null || i >= types.size()) return null;
+		return types.get(i);
 	}
 }

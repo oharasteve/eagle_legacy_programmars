@@ -24,13 +24,15 @@ import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.tokens.punctuation.PunctuationSemicolon;
 import com.eagle.transform.EagleTransformableStatement;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.programmar.Javascript.Javascript_Statement;
 
 public class Javascript_ReturnStatement extends TokenSequence
 		implements AbstractStatement, EagleRunnableWithResult, EagleTransformableStatement
 {
 	public @S(10) @DOC("js_functions.asp") Javascript_Keyword RETURN = new Javascript_Keyword("return");
 	public @S(20) @OPT SeparatedList<Javascript_Expression, PunctuationComma> expressions; // return a(), b: a comma expression (Oct 2026)
-	public @S(30) @OPT PunctuationSemicolon semicolon;
+	public @S(30) @OPT @NOSPACE PunctuationSemicolon semicolon;
 
 	@Override
 	public AbstractStatement transformStatement(EagleTransformer transformer,
@@ -70,5 +72,21 @@ public class Javascript_ReturnStatement extends TokenSequence
 		}
 		interpreter.pushEagleValue(val);
 		return Eagle_Statement_Result.RETURN;
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Statement generateReturn(Javascript_Expression ret, AbstractToken source)
+	{
+		Javascript_ReturnStatement retStmt = new Javascript_ReturnStatement();
+		if (ret != null)
+		{
+			retStmt.expressions = new SeparatedList<Javascript_Expression, PunctuationComma>();
+			retStmt.expressions.setPresent(true);
+			retStmt.expressions.addPrimaryElement(ret);
+		}
+		retStmt.semicolon = new PunctuationSemicolon();
+		retStmt.semicolon.setPresent(true);
+		retStmt.setTransformationSource(source);
+		return TypeScript_Generator.wrapStatement(retStmt);
 	}
 }

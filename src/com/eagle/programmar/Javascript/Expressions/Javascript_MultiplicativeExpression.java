@@ -21,6 +21,10 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import java.util.ArrayList;
+import com.eagle.generate.AdditiveEnum;
+import com.eagle.programmar.Javascript.Javascript_Variable;
 
 public class Javascript_MultiplicativeExpression extends PrecedenceOperator
 		implements EagleRunnable, EagleTransformableExpression
@@ -60,5 +64,49 @@ public class Javascript_MultiplicativeExpression extends PrecedenceOperator
 		if (_metrics == null) _metrics = new Operator2Metrics(interpreter._metrics, operator, oper);
 		_metrics.operated(a.getType(), b.getType());
 		interpreter.pushEagleValue(Javascript_AssignmentExpression.combine(oper, a, b));
+	}
+
+	// Added on the shane branch, Dec 2026: *, / and %, for the TypeScript_Generator
+	public static Javascript_Expression generateMultiplicative(Javascript_Expression leftExpr, MultiplicativeEnum oper,
+			Javascript_Expression rightExpr, AbstractToken source)
+	{
+		switch (oper)
+		{
+		case TIMES:
+			return newMultiplicative(leftExpr, "*", rightExpr, source);
+		case DIVIDE_NO_TRUNCATE:
+			return newMultiplicative(leftExpr, "/", rightExpr, source);
+		case DIVIDE_TRUNCATE:
+			// A number has no integer division: Math.trunc(a / b), as Java and C divide integers
+			ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+			args.add(newMultiplicative(leftExpr, "/", rightExpr, source));
+			return Javascript_FunctionCall.generateInvocation(Javascript_Variable.newVariable("Math.trunc"),
+					args, null, source);
+		case REMAINDER:
+			return newMultiplicative(leftExpr, "%", rightExpr, source);
+		case MODULUS:
+			// Not the same as % which is Remainder. Differs for negative numbers: ((a % b) + b) % b
+			Javascript_Expression left = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(leftExpr, source);
+			Javascript_Expression right = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(rightExpr, source);
+			Javascript_Expression rem = Javascript_Parenthesized_Expression.generateParentheses(
+					newMultiplicative(left, "%", right, source), source);
+			Javascript_Expression plus = Javascript_Parenthesized_Expression.generateParentheses(
+					Javascript_AdditiveExpression.generateAdditive(null, rem, AdditiveEnum.PLUS, right, source), source);
+			return newMultiplicative(plus, "%", right, source);
+		default:
+			throw new RuntimeException("Unable to handle: " + oper.toString());
+		}
+	}
+
+	private static Javascript_Expression newMultiplicative(Javascript_Expression leftExpr, String oper,
+			Javascript_Expression rightExpr, AbstractToken source)
+	{
+		Javascript_MultiplicativeExpression mulExp = new Javascript_MultiplicativeExpression();
+		mulExp.left = leftExpr;
+		mulExp.operator.setValue(oper);
+		// a / (b * c) keeps its parentheses
+		mulExp.right = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(rightExpr, source);
+		mulExp.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(mulExp);
 	}
 }

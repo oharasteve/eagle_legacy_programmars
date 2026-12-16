@@ -12,6 +12,8 @@ import com.eagle.programmar.Javascript.Runtime.JsValues;
 import com.eagle.programmar.Javascript.Runtime.JsRuntime;
 import com.eagle.programmar.Javascript.Terminals.Javascript_PunctuationChoice;
 import com.eagle.tokens.PrecedenceOperator;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.generate.ShiftEnum;
 
 public class Javascript_ShiftExpression extends PrecedenceOperator implements EagleRunnable
 {
@@ -27,5 +29,28 @@ public class Javascript_ShiftExpression extends PrecedenceOperator implements Ea
 		EagleValue b = rt.eval(right);
 		String oper = operator.getValue();
 		interpreter.pushEagleValue(Javascript_AssignmentExpression.combine(oper, a, b));
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Expression generateShift(Javascript_Expression leftExpr, ShiftEnum shift,
+			Javascript_Expression rightExpr, AbstractToken source)
+	{
+		Javascript_ShiftExpression shiftExpr = new Javascript_ShiftExpression();
+		shiftExpr.left = leftExpr;
+		switch (shift)
+		{
+		case LEFT:
+			shiftExpr.operator.setValue("<<");
+			break;
+		case RIGHT:
+			shiftExpr.operator.setValue(">>");
+			break;
+		case RIGHTSIGNEXTEND:
+			shiftExpr.operator.setValue(">>>");
+			break;
+		}
+		shiftExpr.right = rightExpr;
+		shiftExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(shiftExpr);
 	}
 }

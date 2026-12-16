@@ -12,6 +12,8 @@ import com.eagle.programmar.Javascript.Runtime.JsValues;
 import com.eagle.programmar.Javascript.Runtime.JsRuntime;
 import com.eagle.programmar.Javascript.Terminals.Javascript_Punctuation;
 import com.eagle.tokens.PrecedenceOperator;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.generate.BitwiseEnum;
 
 public class Javascript_BitwiseAndExpression extends PrecedenceOperator implements EagleRunnable
 {
@@ -27,5 +29,34 @@ public class Javascript_BitwiseAndExpression extends PrecedenceOperator implemen
 		EagleValue b = rt.eval(right);
 		String oper = "&";
 		interpreter.pushEagleValue(Javascript_AssignmentExpression.combine(oper, a, b));
+	}
+
+	// Added on the shane branch, Dec 2026: &, | and ^, for the TypeScript_Generator
+	public static Javascript_Expression generateBitwise(Javascript_Expression leftExpr, BitwiseEnum oper,
+			Javascript_Expression rightExpr, AbstractToken source)
+	{
+		switch (oper)
+		{
+		case AND:
+			Javascript_BitwiseAndExpression andExpr = new Javascript_BitwiseAndExpression();
+			andExpr.left = leftExpr;
+			andExpr.right = rightExpr;
+			andExpr.setTransformationSource(source);
+			return TypeScript_Generator.wrapExpression(andExpr);
+		case OR:
+			Javascript_BitwiseOrExpression orExpr = new Javascript_BitwiseOrExpression();
+			orExpr.left = leftExpr;
+			orExpr.right = rightExpr;
+			orExpr.setTransformationSource(source);
+			return TypeScript_Generator.wrapExpression(orExpr);
+		case XOR:
+			Javascript_LogicalXorExpression xorExpr = new Javascript_LogicalXorExpression();
+			xorExpr.left = leftExpr;
+			xorExpr.right = rightExpr;
+			xorExpr.setTransformationSource(source);
+			return TypeScript_Generator.wrapExpression(xorExpr);
+		default:
+			throw new RuntimeException("Unexpected bitwise operator: " + oper);
+		}
 	}
 }

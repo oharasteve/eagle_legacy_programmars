@@ -37,6 +37,11 @@ import com.eagle.tokens.punctuation.PunctuationSemicolon;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
 import com.eagle.transform.EagleTransformableFunction;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TS_Type;
+import com.eagle.programmar.Javascript.Javascript_FunctionParameters.Javascript_FunctionParameter.Javascript_ParameterName;
+import com.eagle.tokens.punctuation.PunctuationComma;
+import com.eagle.tokens.punctuation.PunctuationLeftBrace;
+import com.eagle.tokens.punctuation.PunctuationRightBrace;
 
 public class Javascript_Function extends TokenSequence
 		implements AbstractFunction, EagleRunnable, EagleScopeInterface,
@@ -52,10 +57,10 @@ public class Javascript_Function extends TokenSequence
 	{
 		public @S(10) @OPT Javascript_Function_Definition id;
 		public @S(15) @OPT TS_Generics generics;
-		public @S(20) PunctuationLeftParen leftParen;
-		public @S(30) @OPT Javascript_FunctionParameters params;
+		public @S(20) @NOSPACE PunctuationLeftParen leftParen;
+		public @S(30) @OPT @NOSPACE Javascript_FunctionParameters params;
 		public @S(40) @OPT TokenList<Javascript_Comment> comments1;
-		public @S(50) PunctuationRightParen rightParen;
+		public @S(50) @NOSPACE PunctuationRightParen rightParen;
 		public @S(55) @OPT TS_TypeAnnotation returns;
 		public @S(60) @OPT TokenList<Javascript_Comment> comments2;
 		public @S(70) Javascript_FunctionBody body;
@@ -181,5 +186,66 @@ public class Javascript_Function extends TokenSequence
 		AbstractStatement newBlock = generator.newBlockStatement(newStmts, impl);
 		generator.addStatement(newBlock, impl);
 		generator.doneMethod();
+	}
+
+	// Added on the shane branch, Dec 2026: a function as the TypeScript_Generator writes it
+	public void newTypeScriptFunction(TS_Type returnType, String functionName)
+	{
+		this.FUNCTION.setPresent(true);
+
+		this.implementation = new Javascript_FunctionImplementation();
+		implementation.id = new Javascript_Function_Definition();
+		implementation.id.setValue(functionName);
+		implementation.leftParen = new PunctuationLeftParen();
+		implementation.rightParen = new PunctuationRightParen();
+		if (returnType == null)
+		{
+			returnType = TS_Type.newPrimitiveType("void");
+		}
+		implementation.returns = TS_TypeAnnotation.generateAnnotation(returnType);
+		implementation.returns.setPresent(true);
+
+		implementation.body = new Javascript_FunctionBody();
+		implementation.body.leftBrace = new PunctuationLeftBrace();
+		implementation.body.rightBrace = new PunctuationRightBrace();
+		implementation.body.statements = new TokenList<Javascript_StatementOrComment>();
+		implementation.body.statements.setPresent(true);
+	}
+
+	public void addFunctionParameter(TS_Type type, String name)
+	{
+		Javascript_FunctionParameter param = new Javascript_FunctionParameter();
+		param.paramName = new Javascript_ParameterName();
+		Javascript_Variable_Definition id = new Javascript_Variable_Definition();
+		id.setValue(name);
+		param.paramName.setWhich(id);
+		if (type != null)
+		{
+			param.tsType = TS_TypeAnnotation.generateAnnotation(type);
+			param.tsType.setPresent(true);
+		}
+
+		if (implementation.params == null)
+		{
+			implementation.params = new Javascript_FunctionParameters();
+			implementation.params.setPresent(true);
+			implementation.params.param = param;
+			implementation.params.moreParams = new TokenList<Javascript_MoreParameters>();
+			implementation.params.moreParams.setPresent(true);
+		}
+		else
+		{
+			Javascript_MoreParameters more = new Javascript_MoreParameters();
+			more.comma = new PunctuationComma();
+			more.param = param;
+			implementation.params.moreParams.addToken(more);
+		}
+	}
+
+	public void addStatement(Javascript_Statement stmt)
+	{
+		Javascript_StatementOrComment stmtOrComment = new Javascript_StatementOrComment();
+		stmtOrComment.setWhich(stmt);
+		implementation.body.statements.addToken(stmtOrComment);
 	}
 }

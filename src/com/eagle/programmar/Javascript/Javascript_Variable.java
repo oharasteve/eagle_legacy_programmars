@@ -24,11 +24,13 @@ import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationPeriod;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.programmar.Javascript.Javascript_Variable.Javascript_VariableQualifier.Javascript_VarField;
 
-public class Javascript_Variable extends TokenSequence implements EagleRunnable
+public class Javascript_Variable extends TokenSequence implements EagleRunnable, AbstractVariable
 {
 	public @S(10) Javascript_VariableIdentifier firstId;
-	public @S(20) @OPT TokenList<Javascript_VariableQualifier> qualifiers;
+	public @S(20) @OPT @NOSPACE TokenList<Javascript_VariableQualifier> qualifiers;
 
 	public static class Javascript_VariableIdentifier extends TokenChooser
 	{
@@ -57,7 +59,7 @@ public class Javascript_Variable extends TokenSequence implements EagleRunnable
 		{
 			public @S(10) Javascript_PunctuationChoice dot = new Javascript_PunctuationChoice(".", "?.");
 			// A property may be a reserved word: promise.catch(...), obj.default
-			public @S(20) Javascript_Field_Reference id;
+			public @S(20) @NOSPACE Javascript_Field_Reference id;
 		}
 	}
 
@@ -132,5 +134,46 @@ public class Javascript_Variable extends TokenSequence implements EagleRunnable
 	public void interpret(EagleInterpreter interpreter)
 	{
 		interpreter.pushEagleValue(evaluate(JsRuntime.of(interpreter), this, null, 0));
+	}
+
+	// Added on the shane branch, Dec 2026: a name, or a dotted name such as Math.trunc, for the TypeScript_Generator
+	public static Javascript_Variable newVariable(String name)
+	{
+		String[] parts = name.split("\\.");
+		Javascript_Variable var = new Javascript_Variable();
+		var.firstId = new Javascript_VariableIdentifier();
+		Javascript_Identifier_Reference id = new Javascript_Identifier_Reference();
+		id.setValue(parts[0]);
+		var.firstId.setWhich(id);
+		var.qualifiers = new TokenList<Javascript_VariableQualifier>();
+		var.qualifiers.setPresent(true);
+		for (int i = 1; i < parts.length; i++)
+		{
+			Javascript_VarField field = new Javascript_VarField();
+			field.dot.setValue(".");
+			field.id = new Javascript_Field_Reference();
+			field.id.setValue(parts[i]);
+			Javascript_VariableQualifier qualifier = new Javascript_VariableQualifier();
+			qualifier.setWhich(field);
+			var.qualifiers.addToken(qualifier);
+		}
+		return var;
+	}
+
+	// The dotted name of a variable without subscripts: Math.trunc
+	public static String dottedName(Javascript_Variable v)
+	{
+		StringBuilder sb = new StringBuilder(firstName(v));
+		if (JsRuntime.has(v.qualifiers))
+		{
+			for (Javascript_VariableQualifier qualifier : v.qualifiers._elements)
+			{
+				if (qualifier.getWhich() instanceof Javascript_VarField)
+				{
+					sb.append('.').append(((Javascript_VarField) qualifier.getWhich()).id.getValue());
+				}
+			}
+		}
+		return sb.toString();
 	}
 }

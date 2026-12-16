@@ -29,31 +29,32 @@ import com.eagle.tokens.punctuation.PunctuationLeftBrace;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightBrace;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_SwitchStatement extends TokenSequence implements AbstractStatement, EagleRunnableWithResult, EagleTransformableStatement
 {
 	public @S(10) @DOC("js_switch.asp") Javascript_Keyword SWITCH = new Javascript_Keyword("switch");
 	public @S(20) PunctuationLeftParen leftParen;
-	public @S(30) Javascript_Expression val;
-	public @S(40) PunctuationRightParen rightParen;
-	public @S(50) PunctuationLeftBrace leftBrace;
+	public @S(30) @NOSPACE Javascript_Expression val;
+	public @S(40) @NOSPACE PunctuationRightParen rightParen;
+	public @S(50) @INDENT PunctuationLeftBrace leftBrace;
 	public @S(60) @OPT TokenList<Javascript_CaseClause> caseClause;
 	public @S(70) @OPT Javascript_DefaultClause elseClause;
-	public @S(80) PunctuationRightBrace rightBrace;
+	public @S(80) @OUTDENT PunctuationRightBrace rightBrace;
 
 	public static class Javascript_CaseClause extends TokenSequence
 	{
-		public @S(10) Javascript_Keyword CASE = new Javascript_Keyword("case");
+		public @S(10) @NEWLINE Javascript_Keyword CASE = new Javascript_Keyword("case");
 		public @S(20) Javascript_Expression expr;
-		public @S(30) PunctuationColon colon;
-		public @S(40) @OPT TokenList<Javascript_StatementOrComment> statements;
+		public @S(30) @NOSPACE PunctuationColon colon;
+		public @S(40) @OPT @NEWLINE TokenList<Javascript_StatementOrComment> statements;
 	}
 
 	public static class Javascript_DefaultClause extends TokenSequence
 	{
-		public @S(10) Javascript_Keyword DEFAULT = new Javascript_Keyword("default");
-		public @S(20) PunctuationColon colon;
-		public @S(30) TokenList<Javascript_StatementOrComment> statements;
+		public @S(10) @NEWLINE Javascript_Keyword DEFAULT = new Javascript_Keyword("default");
+		public @S(20) @NOSPACE PunctuationColon colon;
+		public @S(30) @NEWLINE TokenList<Javascript_StatementOrComment> statements;
 	}
 
 	@Override
@@ -148,5 +149,64 @@ public class Javascript_SwitchStatement extends TokenSequence implements Abstrac
 		ArrayList<AbstractStatement> out = new ArrayList<AbstractStatement>();
 		for (Javascript_Statement s : body) out.addAll(transformer.transformStatement(generator, s.getWhich()));
 		return out;
+	}
+
+	// Added on the shane branch, Dec 2026: switch, for the TypeScript_Generator
+	public static Javascript_Statement generateSwitch(Javascript_Expression expr,
+			ArrayList<ArrayList<Javascript_Expression>> values,
+			ArrayList<ArrayList<Javascript_Statement>> actions,
+			ArrayList<Javascript_Statement> defaultCase, AbstractToken source)
+	{
+		Javascript_SwitchStatement switchStmt = new Javascript_SwitchStatement();
+		switchStmt.leftParen = new PunctuationLeftParen();
+		switchStmt.val = expr;
+		switchStmt.rightParen = new PunctuationRightParen();
+		switchStmt.leftBrace = new PunctuationLeftBrace();
+		switchStmt.rightBrace = new PunctuationRightBrace();
+
+		switchStmt.caseClause = new TokenList<Javascript_CaseClause>();
+		switchStmt.caseClause.setPresent(true);
+		int numCaseBlocks = values.size();
+		for (int i = 0; i < numCaseBlocks; i++)
+		{
+			// Several values share the statements: all but the last fall through to them
+			ArrayList<Javascript_Expression> caseValues = values.get(i);
+			for (int j = 0; j < caseValues.size(); j++)
+			{
+				Javascript_CaseClause caseClause = new Javascript_CaseClause();
+				caseClause.expr = caseValues.get(j);
+				caseClause.colon = new PunctuationColon();
+				caseClause.statements = new TokenList<Javascript_StatementOrComment>();
+				if (j == caseValues.size() - 1)
+				{
+					caseClause.statements.setPresent(true);
+					for (Javascript_Statement stmt1 : actions.get(i))
+					{
+						Javascript_StatementOrComment stmtComm1 = new Javascript_StatementOrComment();
+						stmtComm1.setWhich(stmt1);
+						caseClause.statements.addToken(stmtComm1);
+					}
+				}
+				switchStmt.caseClause.addToken(caseClause);
+			}
+		}
+
+		if (defaultCase != null && defaultCase.size() > 0)
+		{
+			Javascript_DefaultClause defaultClause = new Javascript_DefaultClause();
+			defaultClause.colon = new PunctuationColon();
+			defaultClause.statements = new TokenList<Javascript_StatementOrComment>();
+			for (Javascript_Statement stmt2 : defaultCase)
+			{
+				Javascript_StatementOrComment stmtComm2 = new Javascript_StatementOrComment();
+				stmtComm2.setWhich(stmt2);
+				defaultClause.statements.addToken(stmtComm2);
+			}
+			switchStmt.elseClause = defaultClause;
+			switchStmt.elseClause.setPresent(true);
+		}
+
+		switchStmt.setTransformationSource(source);
+		return TypeScript_Generator.wrapStatement(switchStmt);
 	}
 }

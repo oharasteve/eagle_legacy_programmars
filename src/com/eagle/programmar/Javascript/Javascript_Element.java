@@ -33,4 +33,12 @@ public class Javascript_Element extends TokenSequence implements EagleRunnableWi
 	{
 		return interpreter.tryToInterpret(statement);
 	}
+
+	// Added on the shane branch, Dec 2026: a statement in the place of an element, for the TypeScript_Generator
+	public static Javascript_Element generateElement(Javascript_Statement stmt)
+	{
+		Javascript_Element element = new Javascript_Element();
+		element.statement = stmt;
+		return element;
+	}
 }

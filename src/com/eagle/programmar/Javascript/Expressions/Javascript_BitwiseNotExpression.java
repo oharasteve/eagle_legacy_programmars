@@ -19,12 +19,13 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_BitwiseNotExpression extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) Javascript_Punctuation logicalNotOperator = new Javascript_Punctuation('~');
-	public @S(20) Javascript_Expression expr;
+	public @S(20) @NOSPACE Javascript_Expression expr;
 
 	@Override
 	public AbstractExpression transformExpression(EagleTransformer transformer,
@@ -38,5 +39,14 @@ public class Javascript_BitwiseNotExpression extends PrimaryOperator
 	public void interpret(EagleInterpreter interpreter)
 	{
 		interpreter.pushEagleValue(JsValues.num(~(int) JsValues.toNumber(JsRuntime.of(interpreter).eval(expr))));
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Expression generateBitwiseNot(Javascript_Expression expr, AbstractToken source)
+	{
+		Javascript_BitwiseNotExpression notExpr = new Javascript_BitwiseNotExpression();
+		notExpr.expr = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(expr, source);
+		notExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(notExpr);
 	}
 }

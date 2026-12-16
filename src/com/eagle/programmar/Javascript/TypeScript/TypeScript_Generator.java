@@ -1,0 +1,922 @@
+// Copyright Eagle Legacy Modernization LLC, 2010-date
+// Added on the shane branch, Dec 2026: TypeScript as a fifth target, built from the Javascript
+// grammar and its TypeScript hooks, method for method in the shape of the Java_Generator.
+
+package com.eagle.programmar.Javascript.TypeScript;
+
+import java.util.ArrayList;
+
+import com.eagle.core.AbstractLanguage;
+import com.eagle.generate.AdditiveEnum;
+import com.eagle.generate.AssignmentEnum;
+import com.eagle.generate.BitwiseEnum;
+import com.eagle.generate.BuiltInEnum;
+import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.IncrementEnum;
+import com.eagle.generate.LogicalOrEnum;
+import com.eagle.generate.MultiplicativeEnum;
+import com.eagle.generate.NegativeEnum;
+import com.eagle.generate.PragmaEnum;
+import com.eagle.generate.RelationalEnum;
+import com.eagle.generate.ShiftEnum;
+import com.eagle.generate.StaticEnum;
+import com.eagle.generate.SubscriptEnum;
+import com.eagle.generate.SubstringECEnum;
+import com.eagle.generate.SubstringSCEnum;
+import com.eagle.generate.TypeEnum;
+import com.eagle.metrics.Operator2Metrics.Oper2Types;
+import com.eagle.parsers.ParserManager;
+import com.eagle.programmar.Generate.ModernGenerator;
+import com.eagle.programmar.Javascript.Javascript_Data;
+import com.eagle.programmar.Javascript.Javascript_Expression;
+import com.eagle.programmar.Javascript.Javascript_Function;
+import com.eagle.programmar.Javascript.Javascript_Program;
+import com.eagle.programmar.Javascript.Javascript_Program.Javascript_TopElement;
+import com.eagle.programmar.Javascript.Javascript_Statement;
+import com.eagle.programmar.Javascript.Javascript_Variable;
+import com.eagle.programmar.Javascript.Expressions.Javascript_AdditiveExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_AssignmentExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_BitwiseAndExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_BitwiseNotExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_BuiltInVar;
+import com.eagle.programmar.Javascript.Expressions.Javascript_ClassCreationExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_FunctionCall;
+import com.eagle.programmar.Javascript.Expressions.Javascript_LogicalAndExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_LogicalNotExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_LogicalOrExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_MultiplicativeExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_NegativeExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_Parenthesized_Expression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_PostIncrementExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_Power_Expression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_PreIncrementExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_RelationalExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_ShiftExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_SimpleArray;
+import com.eagle.programmar.Javascript.Expressions.Javascript_Subfield;
+import com.eagle.programmar.Javascript.Expressions.Javascript_TrueFalseExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_VariableExpression;
+import com.eagle.programmar.Javascript.Functions.Javascript_StringFunction;
+import com.eagle.programmar.Javascript.Statements.Javascript_BreakStatement;
+import com.eagle.programmar.Javascript.Statements.Javascript_DoStatement;
+import com.eagle.programmar.Javascript.Statements.Javascript_ExpressionStmt;
+import com.eagle.programmar.Javascript.Statements.Javascript_ForStatement;
+import com.eagle.programmar.Javascript.Statements.Javascript_IfStatement;
+import com.eagle.programmar.Javascript.Statements.Javascript_ReturnStatement;
+import com.eagle.programmar.Javascript.Statements.Javascript_StatementBlock;
+import com.eagle.programmar.Javascript.Statements.Javascript_SwitchStatement;
+import com.eagle.programmar.Javascript.Statements.Javascript_WhileStatement;
+import com.eagle.programmar.Javascript.Terminals.Javascript_HexNumber;
+import com.eagle.programmar.Javascript.Terminals.Javascript_Literal;
+import com.eagle.programmar.Javascript.Terminals.Javascript_Number;
+import com.eagle.tokens.AbstractToken;
+import com.eagle.tokens.TerminalToken;
+import com.eagle.tokens.TokenList;
+import com.eagle.tokens.interfaces.AbstractExpression;
+
+public class TypeScript_Generator
+		extends EagleGenerator<Javascript_Statement, Javascript_Expression, Javascript_Variable, TS_Type>
+		implements ModernGenerator<Javascript_Statement, Javascript_Expression, Javascript_Variable, TS_Type>
+{
+	public static String NAME = "TypeScript";
+	public static String SUFFIX = ".ts";
+
+	private Javascript_Program _program;
+
+	// A module runs from the top down, and a 'let' or 'const' cannot be read before its line
+	// has run, so the program is collected in three groups and put together at the end, as
+	// the Python_Generator does: the global data, then the functions, then the main logic.
+	// See getTransformedProgram() for the combining and addStatement() for the splitting.
+	private ArrayList<Javascript_Statement> _globalData = new ArrayList<Javascript_Statement>();
+	private ArrayList<Javascript_Function> _allFunctions = new ArrayList<Javascript_Function>();
+	private ArrayList<Javascript_Statement> _mainLogic = new ArrayList<Javascript_Statement>();
+
+	private boolean _haveMain = false;
+	private boolean _callMain = false;
+
+	public TypeScript_Generator(ParserManager parser, String className)
+	{
+		super(parser);
+		_program = new Javascript_Program();
+	}
+
+	@Override
+	public String getName()
+	{
+		return NAME;
+	}
+
+	@Override
+	public String getSuffix()
+	{
+		return SUFFIX;
+	}
+
+	@Override
+	public String mainName()
+	{
+		return "main";
+	}
+
+	@Override
+	public void addMainArgs()
+	{
+		// Don't need any args for 'function main()'
+	}
+
+	@Override
+	public void addCallToMain()
+	{
+		_callMain = true;
+	}
+
+	@Override
+	public AbstractLanguage getTransformedProgram()
+	{
+		_program.elements = new TokenList<Javascript_TopElement>();
+		_program.elements.setPresent(true);
+		for (Javascript_Statement stmt1 : _globalData)
+		{
+			_program.elements.addToken(Javascript_Program.generateTopElement(stmt1));
+		}
+		for (Javascript_Function func : _allFunctions)
+		{
+			_program.elements.addToken(Javascript_Program.generateTopElement(func));
+		}
+
+		if (_mainLogic.size() > 0 && !_haveMain)
+		{
+			// Statements outside any function become the body of 'main'
+			Javascript_Function mainFunc = new Javascript_Function();
+			mainFunc.newTypeScriptFunction(TS_Type.newPrimitiveType("void"), mainName());
+			for (Javascript_Statement stmt2 : _mainLogic)
+			{
+				mainFunc.addStatement(stmt2);
+			}
+			_program.elements.addToken(Javascript_Program.generateTopElement(mainFunc));
+			_haveMain = true;
+			_callMain = true;
+		}
+		else
+		{
+			for (Javascript_Statement stmt3 : _mainLogic)
+			{
+				_program.elements.addToken(Javascript_Program.generateTopElement(stmt3));
+			}
+		}
+
+		if (_callMain && _haveMain)
+		{
+			Javascript_Expression callMain = newMethodInvocation(newVariable(mainName()),
+					new ArrayList<Javascript_Expression>(), null, null);
+			_program.elements.addToken(Javascript_Program.generateTopElement(newExpressionStatement(callMain, null)));
+		}
+		return _program;
+	}
+
+	public static Javascript_Expression wrapExpression(AbstractToken token)
+	{
+		if (token == null) return null;
+		Javascript_Expression wrapper = new Javascript_Expression();
+		wrapper.setWhich(token);
+		return wrapper;
+	}
+
+	public static Javascript_Statement wrapStatement(AbstractToken token)
+	{
+		if (token == null) return null;
+		Javascript_Statement wrapper = new Javascript_Statement();
+		wrapper.setWhich(token);
+		return wrapper;
+	}
+
+	@Override
+	public TS_Type transformType(TypeEnum type, String typeName, AbstractToken source)
+	{
+		return TS_Type.transformType(type, typeName, source);
+	}
+
+	// Where the runtime profile had no type, TypeScript is left to infer one; say so
+	private void noTypeInProfile(String what, String name)
+	{
+		System.out.println("TypeScript_Generator: the profile has no type for " + what + " " + name);
+	}
+
+	// ================== Main program and functions ==================
+
+	private Javascript_Function _currentFunction = null;
+	private Javascript_Function _previousFunction = null;
+
+	@Override
+	public void addMethod(TS_Type returnType, String name, AbstractToken source)
+	{
+		if (returnType == null)
+		{
+			noTypeInProfile("the result of", name + " (void, as the Java_Generator writes it)");
+		}
+		if (name.equals(mainName()))
+		{
+			_haveMain = true;
+		}
+
+		_previousFunction = _currentFunction;
+		_currentFunction = new Javascript_Function();
+		_currentFunction.newTypeScriptFunction(returnType, name);
+		_currentFunction.setTransformationSource(source);
+		_allFunctions.add(_currentFunction);
+	}
+
+	@Override
+	public void addMethodParameter(TS_Type type, String name)
+	{
+		if (type == null)
+		{
+			noTypeInProfile("the parameter", name);
+		}
+		_currentFunction.addFunctionParameter(type, name);
+	}
+
+	@Override
+	public void doneMethod()
+	{
+		_currentFunction = _previousFunction;
+		_previousFunction = null;
+	}
+
+	@Override
+	public void addStatement(Javascript_Statement stmt, AbstractToken source)
+	{
+		if (stmt == null) return;
+
+		if (_currentFunction != null)
+		{
+			// The function body is already a block: take the statements out of a block given whole
+			if (stmt.getWhich() instanceof Javascript_StatementBlock)
+			{
+				Javascript_StatementBlock block = (Javascript_StatementBlock) stmt.getWhich();
+				for (Javascript_Statement inner : block.generatedStatements())
+				{
+					_currentFunction.addStatement(inner);
+				}
+				return;
+			}
+			_currentFunction.addStatement(stmt);
+			return;
+		}
+
+		// Data declared outside any function is global, and comes before everything else
+		if (stmt.getWhich() instanceof Javascript_Data)
+		{
+			_globalData.add(stmt);
+			return;
+		}
+
+		// Must be global logic (i.e., "main")
+		_mainLogic.add(stmt);
+	}
+
+	@Override
+	public void addComment(String comment, AbstractToken source)
+	{
+		// Not sure which of the 3 groups to use, as in the Python_Generator
+	}
+
+	// ================ Statements ================
+
+	@Override
+	public Javascript_Statement newBlockStatement(
+			ArrayList<Javascript_Statement> statements, AbstractToken source)
+	{
+		return Javascript_StatementBlock.generateBlock(statements, source);
+	}
+
+	@Override
+	public Javascript_Statement newBreakStatement(AbstractToken source)
+	{
+		return Javascript_BreakStatement.generateBreak(source);
+	}
+
+	@Override
+	public Javascript_Statement newDataDeclaration(StaticEnum isStatic, String name, Javascript_Expression size,
+			TS_Type type, Javascript_Expression initial, AbstractToken source)
+	{
+		if (isStatic == StaticEnum.CONST)
+		{
+			addConstantName(name);
+		}
+		else if (isStatic == StaticEnum.STATIC)
+		{
+			if (isKnownConstant(name)) return null;
+		}
+		if (type == null && initial == null)
+		{
+			noTypeInProfile("the variable", name);
+		}
+		return wrapStatement(Javascript_Data.newDataDeclaration(isStatic, name, size, type, initial, source));
+	}
+
+	@Override
+	public Javascript_Statement newDoUntilStatement1(Javascript_Expression condition,
+			Javascript_Statement action, AbstractToken source)
+	{
+		return Javascript_DoStatement.generateDoUntilOne(condition, action, source);
+	}
+
+	@Override
+	public Javascript_Statement newDoUntilStatement(Javascript_Expression condition,
+			ArrayList<Javascript_Statement> actions, AbstractToken source)
+	{
+		return Javascript_DoStatement.generateDoUntilMany(condition, actions, source);
+	}
+
+	@Override
+	public Javascript_Statement newExitStatement(Javascript_Expression code, AbstractToken source)
+	{
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		if (code != null)
+		{
+			args.add(code);
+		}
+		Javascript_Expression exit = newMethodInvocation(newVariable("process.exit"), args, null, source);
+		return newExpressionStatement(exit, source);
+	}
+
+	@Override
+	public Javascript_Statement newExpressionStatement(Javascript_Expression expr, AbstractToken source)
+	{
+		return Javascript_ExpressionStmt.newExpressionStatement(expr, source);
+	}
+
+	@Override
+	public Javascript_Statement newGlobalVariable(String variableName, AbstractToken source)
+	{
+		return null;	// Don't need to declare variables as 'global'
+	}
+
+	@Override
+	public Javascript_Statement newIfStatement1(Javascript_Expression condition,
+			Javascript_Statement ifTrue, Javascript_Statement ifFalse, AbstractToken source)
+	{
+		return Javascript_IfStatement.generateIfElseOne(condition, ifTrue, ifFalse, source);
+	}
+
+	@Override
+	public Javascript_Statement newIfStatement(Javascript_Expression condition,
+			ArrayList<Javascript_Statement> ifTrue,
+			ArrayList<Javascript_Statement> ifFalse, AbstractToken source)
+	{
+		return Javascript_IfStatement.generateIfElseMany(condition, ifTrue, ifFalse, source);
+	}
+
+	@Override
+	public Javascript_Statement newIfElseIfStatement(Javascript_Expression condition,
+			ArrayList<Javascript_Statement> ifTrue, ArrayList<Javascript_Expression> elseIfConds,
+			ArrayList<ArrayList<Javascript_Statement>> elseIfParts,
+			ArrayList<Javascript_Statement> ifFalse, AbstractToken source)
+	{
+		return Javascript_IfStatement.generateIfElseIfMany(condition, ifTrue,
+				elseIfConds, elseIfParts, ifFalse, source);
+	}
+
+	@Override
+	public Javascript_Statement newForLoopStatement1(Javascript_Expression init,
+			TypeEnum type, Javascript_Expression term, Javascript_Expression incr,
+			Javascript_Statement action, AbstractToken source)
+	{
+		return Javascript_ForStatement.generateForLoopOne(init, type, term,
+				incr, action, source);
+	}
+
+	@Override
+	public Javascript_Statement newForLoopStatement(Javascript_Expression init, TypeEnum type,
+			Javascript_Expression term, Javascript_Expression incr,
+			ArrayList<Javascript_Statement> actions, AbstractToken source)
+	{
+		return Javascript_ForStatement.generateForLoopMany(init, type, term, incr, actions, source);
+	}
+
+	@Override
+	public Javascript_Statement newForRangeStatement1(Javascript_Variable var, TypeEnum type,
+			Javascript_Expression first, RelationalEnum relOp, Javascript_Expression last,
+			Javascript_Expression step, Javascript_Statement action, AbstractToken source)
+	{
+		return Javascript_ForStatement.generateForRangeOne(var, type, first, relOp, last, step, action, source);
+	}
+
+	@Override
+	public Javascript_Statement newForRangeStatement(Javascript_Variable var, TypeEnum type,
+			Javascript_Expression first, RelationalEnum relOp, Javascript_Expression last,
+			Javascript_Expression step, ArrayList<Javascript_Statement> actions, AbstractToken source)
+	{
+		return Javascript_ForStatement.generateForRangeMany(var, type, first, relOp, last, step, actions, source);
+	}
+
+	@Override
+	public Javascript_Statement newPragma(PragmaEnum prag, AbstractToken source)
+	{
+		return null;	// TypeScript does not mind unreachable code
+	}
+
+	@Override
+	public Javascript_Expression newPrintFunction1(Javascript_Expression line, TypeEnum type,
+			boolean newLine, boolean toErr, AbstractToken source)
+	{
+		return Javascript_FunctionCall.generatePrintFunc1(line, type, newLine, toErr, source);
+	}
+
+	@Override
+	public Javascript_Statement newPrintStatement1(Javascript_Expression line, TypeEnum type,
+			boolean newLine, boolean toErr, AbstractToken source)
+	{
+		Javascript_Expression prtExpr = newPrintFunction1(line, type, newLine, toErr, source);
+		return newExpressionStatement(prtExpr, source);
+	}
+
+	@Override
+	public Javascript_Expression newPrintFunction(ArrayList<Javascript_Expression> pieces,
+			ArrayList<TypeEnum> types, boolean newLine, boolean toErr, AbstractToken source)
+	{
+		return Javascript_FunctionCall.generatePrintFunc(pieces, types, newLine, toErr, source);
+	}
+
+	@Override
+	public Javascript_Statement newPrintStatement(ArrayList<Javascript_Expression> pieces,
+			ArrayList<TypeEnum> types, boolean newLine, boolean toErr, AbstractToken source)
+	{
+		Javascript_Expression prtExpr = newPrintFunction(pieces, types, newLine, toErr, source);
+		return newExpressionStatement(prtExpr, source);
+	}
+
+	@Override
+	public Javascript_Statement newReturnStatement(Javascript_Expression ret,
+			AbstractToken source)
+	{
+		return Javascript_ReturnStatement.generateReturn(ret, source);
+	}
+
+	@Override
+	public Javascript_Statement newSwitchStatement(Javascript_Expression expr,
+			ArrayList<ArrayList<Javascript_Expression>> values, ArrayList<ArrayList<Javascript_Statement>> cases,
+			ArrayList<Javascript_Statement> defaultCase, AbstractToken source)
+	{
+		return Javascript_SwitchStatement.generateSwitch(expr, values, cases, defaultCase, source);
+	}
+
+	@Override
+	public Javascript_Statement newWhileStatement1(Javascript_Expression condition,
+			Javascript_Statement action, AbstractToken source)
+	{
+		return Javascript_WhileStatement.generateWhileOne(condition, action, source);
+	}
+
+	@Override
+	public Javascript_Statement newWhileStatement(Javascript_Expression condition,
+			ArrayList<Javascript_Statement> actions, AbstractToken source)
+	{
+		return Javascript_WhileStatement.generateWhileMany(condition, actions, source);
+	}
+
+	// ================ Expressions ================
+
+	@Override
+	public Javascript_Expression newAdditiveExpression(Oper2Types types, Javascript_Expression left,
+			AdditiveEnum oper, Javascript_Expression right, AbstractToken source)
+	{
+		return Javascript_AdditiveExpression.generateAdditive(types, left, oper, right, source);
+	}
+
+	@Override
+	public Javascript_Expression newAppendExpression(Javascript_Expression left, Javascript_Expression right,
+			AbstractToken source)
+	{
+		Oper2Types types = new Oper2Types(TypeEnum.STRING, TypeEnum.STRING);
+		return Javascript_AdditiveExpression.generateAdditive(types, left, AdditiveEnum.PLUS, right, source);
+	}
+
+	@Override
+	public Javascript_Expression newAssignmentExpression(String name, SubscriptEnum offset,
+			Javascript_Expression subscript, AssignmentEnum oper, Javascript_Expression expression, AbstractToken source)
+	{
+		Javascript_Variable var = Javascript_Variable.newVariable(name);
+		return Javascript_AssignmentExpression.generateAssignment(var, subscript, oper, expression, source);
+	}
+
+	@Override
+	public Javascript_Expression newConcatExpression(ArrayList<Javascript_Expression> pieces, AbstractToken source)
+	{
+		int numPieces = pieces.size();
+		if (numPieces == 0) return null;
+		Javascript_Expression result = pieces.get(0);
+		for (int i = 1; i < numPieces; i++)
+		{
+			Javascript_Expression piece = pieces.get(i);
+			result = Javascript_AdditiveExpression.generateAdditive(null, result, AdditiveEnum.PLUS, piece, null);
+		}
+		return result;
+	}
+
+	@Override
+	public AbstractExpression newHashAssignment(String name, Javascript_Expression subscript,
+			Javascript_Expression expression, AbstractToken source)
+	{
+		Javascript_Variable var = Javascript_Variable.newVariable(name + ".set");
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		ArrayList<TypeEnum> types = new ArrayList<TypeEnum>();
+		args.add(subscript);
+		args.add(expression);
+		types.add(TypeEnum.INTEGER);
+		types.add(TypeEnum.STRING);
+		return Javascript_FunctionCall.generateInvocation(var, args, types, source);
+	}
+
+	@Override
+	public Javascript_Expression newPostIncrementExpression(String name, SubscriptEnum offset,
+			Javascript_Expression subscript, IncrementEnum oper, AbstractToken source)
+	{
+		Javascript_Variable var = Javascript_Variable.newVariable(name);
+		return Javascript_PostIncrementExpression.generateIncrement(var, oper, source);
+	}
+
+	@Override
+	public Javascript_Expression newPreIncrementExpression(String name, SubscriptEnum offset,
+			Javascript_Expression subscript, IncrementEnum oper, AbstractToken source)
+	{
+		Javascript_Variable var = Javascript_Variable.newVariable(name);
+		return Javascript_PreIncrementExpression.generateIncrement(var, oper, source);
+	}
+
+	@Override
+	public Javascript_Expression newBuiltInExpression(BuiltInEnum builtin, AbstractToken source)
+	{
+		return Javascript_BuiltInVar.generateBuiltIn(builtin, source);
+	}
+
+	@Override
+	public Javascript_Expression newExponentExpression(Javascript_Expression left, Javascript_Expression right,
+			AbstractToken source)
+	{
+		return Javascript_Power_Expression.generatePower(left, right, source);
+	}
+
+	@Override
+	public Javascript_Expression newAbsFunction(Javascript_Expression expr, AbstractToken source)
+	{
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(expr);
+		return newMethodInvocation(newVariable("Math.abs"), args, null, source);
+	}
+
+	@Override
+	public Javascript_Expression newLiteralExpression(String literal, AbstractToken source)
+	{
+		return Javascript_Literal.generateLiteralExpression(literal, source);
+	}
+
+	@Override
+	public Javascript_Expression newLogicalAndExpression(Javascript_Expression left,
+			Javascript_Expression right, AbstractToken source)
+	{
+		return Javascript_LogicalAndExpression.generateLogicalAnd(left, right, source);
+	}
+
+	@Override
+	public Javascript_Expression newLogicalOrExpression(Javascript_Expression left,
+			LogicalOrEnum oper, Javascript_Expression right, AbstractToken source)
+	{
+		return Javascript_LogicalOrExpression.generateLogicalOr(left, oper, right, source);
+	}
+
+	@Override
+	public Javascript_Expression newBitwiseExpression(Javascript_Expression left,
+			BitwiseEnum oper, Javascript_Expression right, AbstractToken source)
+	{
+		return Javascript_BitwiseAndExpression.generateBitwise(left, oper, right, source);
+	}
+
+	@Override
+	public Javascript_Expression newBitwiseNotExpression(Javascript_Expression expr,
+			AbstractToken source)
+	{
+		return Javascript_BitwiseNotExpression.generateBitwiseNot(expr, source);
+	}
+
+	@Override
+	public Javascript_Expression newMultiplicativeExpression(Javascript_Expression left,
+			MultiplicativeEnum oper, Javascript_Expression right, AbstractToken source)
+	{
+		return Javascript_MultiplicativeExpression.generateMultiplicative(left, oper,
+				right, source);
+	}
+
+	@Override
+	public Javascript_Expression newNegativeExpression(NegativeEnum sign,
+			Javascript_Expression expr, AbstractToken source)
+	{
+		return Javascript_NegativeExpression.generateNegative(sign, expr, source);
+	}
+
+	@Override
+	public Javascript_Expression newTruncateExpression(Javascript_Expression expr, AbstractToken source)
+	{
+		// Already whole, as when Math.floor(a / b) was an integer division
+		if (Javascript_FunctionCall.isCallTo(expr, "Math.trunc")) return expr;
+
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(expr);
+		return newMethodInvocation(newVariable("Math.trunc"), args, null, source);
+	}
+
+	@Override
+	public Javascript_Expression newLogicalNotExpression(Javascript_Expression expr, AbstractToken source)
+	{
+		AbstractToken which = expr.getWhich();
+		if (which instanceof TerminalToken || which instanceof Javascript_Parenthesized_Expression
+				|| which instanceof Javascript_VariableExpression || which instanceof Javascript_FunctionCall
+				|| which instanceof Javascript_BuiltInVar)
+		{
+			return Javascript_LogicalNotExpression.generateLogicalNot(expr, source);
+		}
+
+		Javascript_Expression parens = Javascript_Parenthesized_Expression.generateParentheses(expr, source);
+		return Javascript_LogicalNotExpression.generateLogicalNot(parens, source);
+	}
+
+	@Override
+	public AbstractExpression newLogicalExpression(boolean bool, AbstractToken source)
+	{
+		return Javascript_BuiltInVar.generateBuiltIn(
+				(bool ? BuiltInEnum.TRUE : BuiltInEnum.FALSE), source);
+	}
+
+	@Override
+	public Javascript_Expression newNumberExpression(String number, AbstractToken source)
+	{
+		return Javascript_Number.generateNumberExpression(number, source);
+	}
+
+	@Override
+	public Javascript_Expression newParenthesizedExpression(Javascript_Expression expr, AbstractToken source)
+	{
+		return Javascript_Parenthesized_Expression.generateParentheses(expr, source);
+	}
+
+	@Override
+	public Javascript_Expression newRelationalExpression(Oper2Types types, Javascript_Expression left,
+			RelationalEnum relOp, Javascript_Expression right, AbstractToken source)
+	{
+		return Javascript_RelationalExpression.generateRelational(types, left, relOp, right, source);
+	}
+
+	@Override
+	public Javascript_Expression newShiftExpression(Javascript_Expression left,
+			ShiftEnum shift, Javascript_Expression right, AbstractToken source)
+	{
+		return Javascript_ShiftExpression.generateShift(left, shift, right, source);
+	}
+
+	@Override
+	public Javascript_Expression newArrayExpression(ArrayList<AbstractExpression> exprs,
+			AbstractToken source)
+	{
+		return Javascript_SimpleArray.generateArray(exprs, source);
+	}
+
+	@Override
+	public Javascript_Expression newVariableExpression(String name, SubscriptEnum offset,
+			Javascript_Expression subscript, AbstractToken source)
+	{
+		return Javascript_VariableExpression.generateVariableExpression(name, offset, subscript, source);
+	}
+
+	@Override
+	public Javascript_Variable newVariable(String name)
+	{
+		return Javascript_Variable.newVariable(name);
+	}
+
+	@Override
+	public Javascript_Expression newClassCreation(TS_Type type,
+			ArrayList<Javascript_Expression> args, AbstractToken source)
+	{
+		return Javascript_ClassCreationExpression.generateCreation(type, args, source);
+	}
+
+	@Override
+	public Javascript_Expression newMethodInvocation(Javascript_Variable var,
+			ArrayList<Javascript_Expression> args, ArrayList<TypeEnum> types, AbstractToken source)
+	{
+		return Javascript_FunctionCall.generateInvocation(var, args, types, source);
+	}
+
+	@Override
+	public Javascript_Expression newCurrentDatetime()
+	{
+		throw new RuntimeException("Need to implement");
+	}
+
+	// ================ Functions ================
+
+	@Override
+	public Javascript_Expression newLengthFunction(Javascript_Expression expr, AbstractToken source)
+	{
+		return Javascript_Subfield.generateProperty(expr, "length", source);
+	}
+
+	@Override
+	public Javascript_Expression newTrimFunction(Javascript_Expression expr, AbstractToken source)
+	{
+		return Javascript_Subfield.generateMethodCall(expr, "trim", new ArrayList<Javascript_Expression>(), source);
+	}
+
+	@Override
+	public Javascript_Expression newStringFunction(TypeEnum type, Javascript_Expression expr, AbstractToken source)
+	{
+		return Javascript_StringFunction.generateString(type, expr, source);
+	}
+
+	@Override
+	public Javascript_Expression newIntegerFunction(Javascript_Expression expr, AbstractToken source)
+	{
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(expr);
+		return newMethodInvocation(newVariable("parseInt"), args, null, source);
+	}
+
+	@Override
+	public Javascript_Expression newSubstringFunction(Javascript_Expression expr, Javascript_Expression sc,
+			SubstringSCEnum whichSC, SubstringECEnum whichEC, Javascript_Expression ecOrnc,
+			boolean ncMightBeTooBig, AbstractToken source)
+	{
+		// substring() stops at the end of the string by itself, so ncMightBeTooBig needs nothing
+		Oper2Types types = new Oper2Types(TypeEnum.INTEGER, TypeEnum.INTEGER);
+		Javascript_Expression one = newNumberExpression("1", null);
+		Javascript_Expression scExpr = sc;
+		if (whichSC == SubstringSCEnum.FIRST_CHAR_IS_ONE)
+		{
+			scExpr = newAdditiveExpression(types, sc, AdditiveEnum.MINUS, one, source);
+		}
+
+		Javascript_Expression ecExpr = null;
+		switch (whichEC)
+		{
+		case GIVEN_EC:
+			if (ecOrnc != null)
+			{
+				ecExpr = (whichSC == SubstringSCEnum.FIRST_CHAR_IS_ZERO)
+						? newAdditiveExpression(types, ecOrnc, AdditiveEnum.PLUS, one, source)
+						: ecOrnc;
+			}
+			break;
+		case GIVEN_EC_PLUS_ONE:
+			ecExpr = ecOrnc;
+			break;
+		case GIVEN_NC:
+			ecExpr = newAdditiveExpression(types, scExpr, AdditiveEnum.PLUS, ecOrnc, source);
+			break;
+		case JUST_ONE:
+			ecExpr = newAdditiveExpression(types, scExpr, AdditiveEnum.PLUS, one, source);
+			break;
+		case TO_END:
+			ecExpr = null;
+			break;
+		}
+
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(scExpr);
+		if (ecExpr != null)
+		{
+			args.add(ecExpr);
+		}
+		return Javascript_Subfield.generateMethodCall(expr, "substring", args, source);
+	}
+
+	@Override
+	public AbstractExpression newEndsWithFunction(Javascript_Expression expr, Javascript_Expression patt,
+			AbstractToken source)
+	{
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(patt);
+		return Javascript_Subfield.generateMethodCall(expr, "endsWith", args, source);
+	}
+
+	@Override
+	public Javascript_Expression newStartsWithFunction(Javascript_Expression expr, Javascript_Expression patt,
+			Javascript_Expression sc, SubstringSCEnum whichSC, AbstractToken source)
+	{
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(patt);
+		if (sc != null)
+		{
+			args.add(zeroBased(sc, whichSC, source));
+		}
+		return Javascript_Subfield.generateMethodCall(expr, "startsWith", args, source);
+	}
+
+	@Override
+	public Javascript_Expression newIndexOfFunction(Javascript_Variable string, Javascript_Expression patt,
+			Javascript_Expression sc, SubstringSCEnum whichSC, AbstractToken source)
+	{
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(patt);
+		if (sc != null)
+		{
+			args.add(zeroBased(sc, whichSC, source));
+		}
+		Javascript_Expression strExpr = wrapExpression(Javascript_VariableExpression.generateVariable(string, source));
+		return Javascript_Subfield.generateMethodCall(strExpr, "indexOf", args, source);
+	}
+
+	private Javascript_Expression zeroBased(Javascript_Expression sc, SubstringSCEnum whichSC, AbstractToken source)
+	{
+		if (whichSC != SubstringSCEnum.FIRST_CHAR_IS_ONE) return sc;
+		Oper2Types types = new Oper2Types(TypeEnum.INTEGER, TypeEnum.INTEGER);
+		return newAdditiveExpression(types, sc, AdditiveEnum.MINUS, newNumberExpression("1", null), source);
+	}
+
+	@Override
+	public Javascript_Expression newFormatNumber(Javascript_Expression expr, int length,
+			AbstractToken source)
+	{
+		// String(n).padStart(length), as "%5d" does
+		Javascript_Expression str = newStringFunction(TypeEnum.INTEGER, expr, source);
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(newNumberExpression(Integer.toString(length), null));
+		return Javascript_Subfield.generateMethodCall(str, "padStart", args, source);
+	}
+
+	@Override
+	public AbstractExpression newFormatDecimal2(Javascript_Expression expr, int width, int decimals,
+			AbstractToken source)
+	{
+		// n.toFixed(decimals).padStart(width), as "%8.2f" does
+		Javascript_Expression fixed = newFormatDecimal(expr, decimals, source);
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(newNumberExpression(Integer.toString(width), null));
+		return Javascript_Subfield.generateMethodCall(fixed, "padStart", args, source);
+	}
+
+	@Override
+	public Javascript_Expression newFormatDecimal(Javascript_Expression expr, int decimals,
+			AbstractToken source)
+	{
+		// n.toFixed(decimals), as "%.2f" does
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(newNumberExpression(Integer.toString(decimals), null));
+		return Javascript_Subfield.generateMethodCall(expr, "toFixed", args, source);
+	}
+
+	// ================ Terminals ================
+
+	@Override
+	public Javascript_Number newNumber(String value, AbstractToken source)
+	{
+		return Javascript_Number.generateNumber(value, source);
+	}
+
+	@Override
+	public Javascript_HexNumber newHexNumber(String value, AbstractToken source)
+	{
+		return Javascript_HexNumber.generateHexNumber(value, source);
+	}
+
+	@Override
+	public Javascript_Literal newLiteral(String value, AbstractToken source)
+	{
+		return Javascript_Literal.generateLiteral(value, source);
+	}
+
+	@Override
+	public Javascript_Literal newCharLiteral(String value, AbstractToken source)
+	{
+		// TypeScript has no characters: a character is a string of one
+		return Javascript_Literal.generateCharLiteral(value, source);
+	}
+
+	// ================ ModernGenerator ================
+
+	@Override
+	public Javascript_Expression newConditionalExpression(Javascript_Expression cond, Javascript_Expression whenTrue,
+			Javascript_Expression whenFalse, AbstractToken source)
+	{
+		return Javascript_TrueFalseExpression.generateConditional(cond, whenTrue, whenFalse, source);
+	}
+
+	@Override
+	public Javascript_Expression newClosure(ArrayList<String> names, ArrayList<TS_Type> types,
+			ArrayList<Javascript_Statement> body, Javascript_Expression exprBody, boolean escapes, AbstractToken source)
+	{
+		throw new RuntimeException("The TypeScript_Generator has no word for a function value yet");
+	}
+
+	@Override
+	public Javascript_Statement newFunctionValueDeclaration(String name, Javascript_Expression initial, AbstractToken source)
+	{
+		throw new RuntimeException("The TypeScript_Generator has no word for a function value yet");
+	}
+
+	@Override
+	public TS_Type newFunctionType(ArrayList<TS_Type> params, TS_Type returns, AbstractToken source)
+	{
+		throw new RuntimeException("The TypeScript_Generator has no word for a function type yet");
+	}
+}

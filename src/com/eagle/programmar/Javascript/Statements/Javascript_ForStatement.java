@@ -41,14 +41,24 @@ import com.eagle.tokens.punctuation.PunctuationRightParen;
 import com.eagle.tokens.punctuation.PunctuationSemicolon;
 import com.eagle.transform.EagleTransformableStatement;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.programmar.Javascript.Javascript_Statement;
+import java.util.ArrayList;
+import com.eagle.generate.TypeEnum;
+import com.eagle.metrics.Operator2Metrics.Oper2Types;
+import com.eagle.generate.IncrementEnum;
+import com.eagle.generate.RelationalEnum;
+import com.eagle.programmar.Javascript.Terminals.Javascript_KeywordChoice;
+import com.eagle.programmar.Javascript.Expressions.Javascript_AssignmentExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_VariableExpression;
 
 public class Javascript_ForStatement extends TokenSequence
 		implements EagleRunnableWithResult, AbstractStatement, EagleTransformableStatement
 {
 	public @S(10) @DOC("js_loop_for.asp") Javascript_Keyword FOR = new Javascript_Keyword("for");
 	public @S(20) PunctuationLeftParen leftParen;
-	public @S(30) Javascript_ForLoopStatement forLoop;
-	public @S(40) PunctuationRightParen rightParen;
+	public @S(30) @NOSPACE Javascript_ForLoopStatement forLoop;
+	public @S(40) @NOSPACE PunctuationRightParen rightParen;
 	public @S(50) @OPT TokenList<Javascript_Comment> comments;
 	public @S(60) Javascript_Element action;
 
@@ -60,9 +70,9 @@ public class Javascript_ForStatement extends TokenSequence
 		public @S(20) @OPT Javascript_Punctuation equals = new Javascript_Punctuation("=");
 		public @S(30) @OPT Javascript_Expression initialize;
 		public @S(40) @OPT TokenList<Javascript_More_Variables> moreVariables;
-		public @S(50) PunctuationSemicolon semicolon1;
+		public @S(50) @NOSPACE PunctuationSemicolon semicolon1;
 		public @S(60) @OPT Javascript_Expression terminateCondition;
-		public @S(70) PunctuationSemicolon semicolon2;
+		public @S(70) @NOSPACE PunctuationSemicolon semicolon2;
 		public @S(80) @OPT Javascript_Expression increment;
 		public @S(90) @OPT PunctuationComma comma;
 		public @S(100) @OPT Javascript_Expression extraIncrement;
@@ -181,5 +191,130 @@ public class Javascript_ForStatement extends TokenSequence
 		boolean backwards = guessDirection(forLoop.terminateCondition, forLoop.increment);
 		_metrics.completedLoop(metric, backwards);
 		return result;
+	}
+
+	// Added on the shane branch, Dec 2026: for loops, for the TypeScript_Generator
+	public static Javascript_Statement generateForLoopOne(Javascript_Expression initExpression, TypeEnum type,
+			Javascript_Expression condExpression, Javascript_Expression incrExpression,
+			Javascript_Statement act, AbstractToken source)
+	{
+		Javascript_ForLoopStatement forLoop = new Javascript_ForLoopStatement();
+		if (type == null)
+		{
+			forLoop.initialize = initExpression;
+			forLoop.initialize.setPresent(true);
+		}
+		else
+		{
+			if (!(initExpression.getWhich() instanceof Javascript_AssignmentExpression))
+			{
+				throw new RuntimeException("Unexpected for initializer: " + initExpression);
+			}
+			Javascript_AssignmentExpression asg = (Javascript_AssignmentExpression) initExpression.getWhich();
+			if (!(asg.var.getWhich() instanceof Javascript_VariableExpression))
+			{
+				throw new RuntimeException("Unexpected for variable: " + asg.var);
+			}
+			Javascript_VariableExpression varExp = (Javascript_VariableExpression) asg.var.getWhich();
+			setLoopVariable(forLoop, varExp.variable, asg.expr);
+		}
+
+		return generateFor(forLoop, condExpression, incrExpression, act, source);
+	}
+
+	public static Javascript_Statement generateForLoopMany(Javascript_Expression initExpression, TypeEnum type,
+			Javascript_Expression condExpression, Javascript_Expression incrExpression,
+			ArrayList<Javascript_Statement> actions, AbstractToken source)
+	{
+		Javascript_Statement block = Javascript_StatementBlock.generateBlock(actions, source);
+		return generateForLoopOne(initExpression, type, condExpression, incrExpression,
+				block, source);
+	}
+
+	public static Javascript_Statement generateForRangeOne(Javascript_Variable var, TypeEnum type,
+			Javascript_Expression fromExpression, RelationalEnum relOp, Javascript_Expression toExpression,
+			Javascript_Expression delta, Javascript_Statement act, AbstractToken source)
+	{
+		Javascript_ForLoopStatement forLoop = new Javascript_ForLoopStatement();
+		if (type == TypeEnum.INTEGER)
+		{
+			setLoopVariable(forLoop, var, fromExpression);
+		}
+		else
+		{
+			forLoop.initialize = Javascript_AssignmentExpression.generateAssignment(
+					var, null, AssignmentEnum.EQUALS, fromExpression, fromExpression);
+			forLoop.initialize.setPresent(true);
+		}
+
+		Javascript_Expression loopIncr;
+		if (delta == null)
+		{
+			loopIncr = Javascript_PostIncrementExpression.generateIncrement(var, IncrementEnum.INCREMENT, source);
+		}
+		else
+		{
+			loopIncr = Javascript_AssignmentExpression.generateAssignment(
+					var, null, AssignmentEnum.PLUS_EQUALS, delta, source);
+		}
+
+		Javascript_Expression varExpr = TypeScript_Generator.wrapExpression(
+				Javascript_VariableExpression.generateVariable(var, source));
+		Oper2Types types = new Oper2Types(TypeEnum.INTEGER, TypeEnum.INTEGER);
+		Javascript_Expression loopTest = Javascript_RelationalExpression.generateRelational(
+				types, varExpr, relOp, toExpression, toExpression);
+
+		return generateFor(forLoop, loopTest, loopIncr, act, source);
+	}
+
+	public static Javascript_Statement generateForRangeMany(Javascript_Variable var, TypeEnum type,
+			Javascript_Expression fromExpression, RelationalEnum relOper, Javascript_Expression toExpression,
+			Javascript_Expression delta, ArrayList<Javascript_Statement> actions, AbstractToken source)
+	{
+		Javascript_Statement block = Javascript_StatementBlock.generateBlock(actions, source);
+		return generateForRangeOne(var, type, fromExpression, relOper, toExpression,
+				delta, block, source);
+	}
+
+	// let i = first: the type of i is the type of its first value
+	private static void setLoopVariable(Javascript_ForLoopStatement forLoop, Javascript_Variable var,
+			Javascript_Expression first)
+	{
+		Javascript_ForLoopVariableWithType withType = new Javascript_ForLoopVariableWithType();
+		withType.varType = new Javascript_Type();
+		withType.varType.setWhich(new Javascript_KeywordChoice("let"));
+		withType.forVar = var;
+		forLoop.loopVar = new Javascript_ForLoopStatement.Javascript_ForLoopVariable();
+		forLoop.loopVar.setPresent(true);
+		forLoop.loopVar.setWhich(withType);
+		forLoop.equals.setPresent(true);
+		forLoop.initialize = first;
+		forLoop.initialize.setPresent(true);
+	}
+
+	private static Javascript_Statement generateFor(Javascript_ForLoopStatement forLoop,
+			Javascript_Expression condExpression, Javascript_Expression incrExpression,
+			Javascript_Statement act, AbstractToken source)
+	{
+		forLoop.semicolon1 = new PunctuationSemicolon();
+		if (condExpression != null)
+		{
+			forLoop.terminateCondition = condExpression;
+			forLoop.terminateCondition.setPresent(true);
+		}
+		forLoop.semicolon2 = new PunctuationSemicolon();
+		if (incrExpression != null)
+		{
+			forLoop.increment = incrExpression;
+			forLoop.increment.setPresent(true);
+		}
+
+		Javascript_ForStatement forStmt = new Javascript_ForStatement();
+		forStmt.leftParen = new PunctuationLeftParen();
+		forStmt.forLoop = forLoop;
+		forStmt.rightParen = new PunctuationRightParen();
+		forStmt.action = Javascript_Element.generateElement(act);
+		forStmt.setTransformationSource(source);
+		return TypeScript_Generator.wrapStatement(forStmt);
 	}
 }

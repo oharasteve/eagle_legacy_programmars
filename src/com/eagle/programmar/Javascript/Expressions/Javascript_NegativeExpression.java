@@ -21,12 +21,13 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_NegativeExpression extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) Javascript_PunctuationChoice operator = new Javascript_PunctuationChoice("-", "+");
-	public @S(20) Javascript_Expression expr;
+	public @S(20) @NOSPACE Javascript_Expression expr;
 
 	private @SKIP Operator1Metrics _metrics = null;
 
@@ -51,5 +52,15 @@ public class Javascript_NegativeExpression extends PrimaryOperator
 	{
 		double v = JsValues.toNumber(JsRuntime.of(interpreter).eval(expr));
 		interpreter.pushEagleValue(JsValues.num("-".equals(operator.getValue()) ? -v : v));
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Expression generateNegative(NegativeEnum sign, Javascript_Expression expr, AbstractToken source)
+	{
+		Javascript_NegativeExpression negExpr = new Javascript_NegativeExpression();
+		negExpr.operator.setValue(sign == NegativeEnum.NEGATIVE ? "-" : "+");
+		negExpr.expr = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(expr, source);
+		negExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(negExpr);
 	}
 }

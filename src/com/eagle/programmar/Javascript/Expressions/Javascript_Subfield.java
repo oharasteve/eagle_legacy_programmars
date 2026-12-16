@@ -13,12 +13,15 @@ import com.eagle.programmar.Javascript.Runtime.JsValues;
 import com.eagle.programmar.Javascript.Runtime.JsRuntime;
 import com.eagle.programmar.Javascript.Terminals.Javascript_PunctuationChoice;
 import com.eagle.tokens.PrecedenceOperator;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import java.util.ArrayList;
+import com.eagle.programmar.Javascript.Terminals.Javascript_Number;
 
 public class Javascript_Subfield extends PrecedenceOperator implements EagleRunnable
 {
 	public @S(10) Javascript_Expression left = new Javascript_Expression(this, AllowedPrecedence.ATLEAST);
-	public @S(20) Javascript_PunctuationChoice dot = new Javascript_PunctuationChoice(".", "?.");
-	public @S(30) Javascript_Expression right = new Javascript_Expression(this, AllowedPrecedence.HIGHER);
+	public @S(20) @NOSPACE Javascript_PunctuationChoice dot = new Javascript_PunctuationChoice(".", "?.");
+	public @S(30) @NOSPACE Javascript_Expression right = new Javascript_Expression(this, AllowedPrecedence.HIGHER);
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)
@@ -45,5 +48,40 @@ public class Javascript_Subfield extends PrecedenceOperator implements EagleRunn
 		{
 			throw new RuntimeException("Cannot read a " + which.getClass().getSimpleName() + " as a member");
 		}
+	}
+
+	// Added on the shane branch, Dec 2026: a property or a method of a value, for the TypeScript_Generator
+	public static Javascript_Expression generateProperty(Javascript_Expression expr, String name, AbstractToken source)
+	{
+		Javascript_Expression field = TypeScript_Generator.wrapExpression(
+				Javascript_VariableExpression.generateVariable(Javascript_Variable.newVariable(name), source));
+		return generateSubfield(expr, field, source);
+	}
+
+	public static Javascript_Expression generateMethodCall(Javascript_Expression expr, String name,
+			ArrayList<Javascript_Expression> args, AbstractToken source)
+	{
+		Javascript_Expression call = Javascript_FunctionCall.generateInvocation(Javascript_Variable.newVariable(name),
+				args, null, source);
+		return generateSubfield(expr, call, source);
+	}
+
+	private static Javascript_Expression generateSubfield(Javascript_Expression expr, Javascript_Expression field,
+			AbstractToken source)
+	{
+		Javascript_Subfield subfield = new Javascript_Subfield();
+		// 5.toFixed(2) would be read as a decimal point
+		if (expr.getWhich() instanceof Javascript_Number)
+		{
+			subfield.left = Javascript_Parenthesized_Expression.generateParentheses(expr, source);
+		}
+		else
+		{
+			subfield.left = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(expr, source);
+		}
+		subfield.dot.setValue(".");
+		subfield.right = field;
+		subfield.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(subfield);
 	}
 }

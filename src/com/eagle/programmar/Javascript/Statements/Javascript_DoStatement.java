@@ -18,6 +18,11 @@ import com.eagle.tokens.interfaces.AbstractStatement;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
 import com.eagle.tokens.punctuation.PunctuationSemicolon;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.programmar.Javascript.Javascript_Statement;
+import java.util.ArrayList;
+import com.eagle.programmar.Javascript.Expressions.Javascript_LogicalNotExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_Parenthesized_Expression;
 
 public class Javascript_DoStatement extends TokenSequence implements AbstractStatement, EagleRunnableWithResult
 {
@@ -25,9 +30,9 @@ public class Javascript_DoStatement extends TokenSequence implements AbstractSta
 	public @S(20) Javascript_Element doStatement;
 	public @S(30) Javascript_Keyword WHILE = new Javascript_Keyword("while");
 	public @S(40) PunctuationLeftParen leftParen;
-	public @S(50) Javascript_Expression condition;
-	public @S(60) PunctuationRightParen rightParen;
-	public @S(70) @OPT PunctuationSemicolon semicolon;
+	public @S(50) @NOSPACE Javascript_Expression condition;
+	public @S(60) @NOSPACE PunctuationRightParen rightParen;
+	public @S(70) @OPT @NOSPACE PunctuationSemicolon semicolon;
 
 	@Override
 	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
@@ -40,5 +45,30 @@ public class Javascript_DoStatement extends TokenSequence implements AbstractSta
 			if (result == Eagle_Statement_Result.RETURN) return result;
 			if (!JsValues.truthy(rt.eval(condition))) return Eagle_Statement_Result.NORMAL;
 		}
+	}
+
+	// Added on the shane branch, Dec 2026: do ... until, for the TypeScript_Generator
+	public static Javascript_Statement generateDoUntilOne(Javascript_Expression cond,
+			Javascript_Statement action, AbstractToken source)
+	{
+		Javascript_DoStatement doStmt = new Javascript_DoStatement();
+		doStmt.doStatement = Javascript_Element.generateElement(action);
+		doStmt.leftParen = new PunctuationLeftParen();
+		doStmt.rightParen = new PunctuationRightParen();
+		doStmt.semicolon = new PunctuationSemicolon();
+		doStmt.semicolon.setPresent(true);
+
+		Javascript_Expression parens = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(cond, source);
+		doStmt.condition = Javascript_LogicalNotExpression.generateLogicalNot(parens, source);
+
+		doStmt.setTransformationSource(source);
+		return TypeScript_Generator.wrapStatement(doStmt);
+	}
+
+	public static Javascript_Statement generateDoUntilMany(Javascript_Expression cond,
+			ArrayList<Javascript_Statement> actions, AbstractToken source)
+	{
+		Javascript_Statement body = Javascript_StatementBlock.generateBlock(actions, source);
+		return generateDoUntilOne(cond, body, source);
 	}
 }

@@ -19,6 +19,7 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_LogicalAndExpression extends PrecedenceOperator
 		implements EagleRunnable, EagleTransformableExpression
@@ -42,5 +43,16 @@ public class Javascript_LogicalAndExpression extends PrecedenceOperator
 		JsRuntime rt = JsRuntime.of(interpreter);
 		EagleValue a = rt.eval(left);
 		interpreter.pushEagleValue(JsValues.truthy(a) ? rt.eval(right) : a);
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Expression generateLogicalAnd(Javascript_Expression leftExpr, Javascript_Expression rightExpr,
+			AbstractToken source)
+	{
+		Javascript_LogicalAndExpression andExpr = new Javascript_LogicalAndExpression();
+		andExpr.left = leftExpr;
+		andExpr.right = rightExpr;
+		andExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(andExpr);
 	}
 }
