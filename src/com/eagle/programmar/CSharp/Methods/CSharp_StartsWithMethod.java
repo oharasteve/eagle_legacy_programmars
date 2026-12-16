@@ -41,7 +41,19 @@ public class CSharp_StartsWithMethod extends PrecedenceOperator
 	{
 		String leftStr = interpreter.getStrValue(left);
 		String pattern = interpreter.getStrValue(pattExpr);
-		if (scExpr != null && scExpr.isPresent())
+		if (scExpr != null && scExpr.isPresent() && CSharp_StringComparison.isComparison(scExpr))
+		{
+			// Added on the shane branch, Dec 2026: StartsWith(pattern, StringComparison.X)
+			if (CSharp_StringComparison.ignoresCase(scExpr))
+			{
+				interpreter.pushBool(leftStr.toLowerCase().startsWith(pattern.toLowerCase()));
+			}
+			else
+			{
+				interpreter.pushBool(leftStr.startsWith(pattern));
+			}
+		}
+		else if (scExpr != null && scExpr.isPresent())
 		{
 			int sc = interpreter.getIntValue(scExpr);
 			interpreter.pushBool(leftStr.startsWith(pattern, sc));
@@ -59,7 +71,7 @@ public class CSharp_StartsWithMethod extends PrecedenceOperator
 		AbstractExpression theExpr = transformer.transformExpression(generator, left);
 		AbstractExpression thePattern = transformer.transformExpression(generator, pattExpr);
 		AbstractExpression theSC = null;
-		if (scExpr != null && scExpr.isPresent())
+		if (scExpr != null && scExpr.isPresent() && !CSharp_StringComparison.isComparison(scExpr))
 		{
 			theSC = transformer.transformExpression(generator, scExpr);
 		}

@@ -10,9 +10,11 @@ import com.eagle.generate.PrivacyEnum;
 import com.eagle.generate.StaticEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.interpret.EagleRunnableWithResult.Eagle_Statement_Result;
 import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.metrics.CallMetrics;
 import com.eagle.metrics.ReturnMetrics;
+import com.eagle.programmar.CSharp.CSharp_Method.CSharp_MethodBody.CSharp_MethodLambda;
 import com.eagle.programmar.CSharp.CSharp_Type.CSharp_GenericType;
 import com.eagle.programmar.CSharp.Statements.CSharp_StatementBlock;
 import com.eagle.programmar.CSharp.Symbols.CSharp_Method_Definition;
@@ -131,18 +133,7 @@ public class CSharp_Method extends TokenSequence
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		if (_callMetrics == null)
-		{
-			_callMetrics = new CallMetrics(interpreter._metrics, id.getValue(), id);
-		}
-		if (_argumentsMetrics == null)
-		{
-			_argumentsMetrics = new ArgumentsMetrics(interpreter._metrics, id.getValue(), id);
-		}
-		if (_returnMetrics == null)
-		{
-			_returnMetrics = new ReturnMetrics(interpreter._metrics, id.getValue(), id);
-		}
+		prepareMetrics(interpreter);
 
 		// Nothing to do here. Only run methods when they are called / invoked.
 		// Exception is 'Main'
@@ -155,11 +146,42 @@ public class CSharp_Method extends TokenSequence
 				CSharp_MethodImplementation impl = (CSharp_MethodImplementation) which;
 				for (CSharp_StatementOrComment stmt : impl.block.statements._elements)
 				{
-					interpreter.tryToInterpret(stmt);
+					// Changed on the shane branch, Dec 2026: a return in Main ends the program
+					if (interpreter.tryToInterpret(stmt) == Eagle_Statement_Result.RETURN) break;
 				}
+			}
+			else if (which instanceof CSharp_MethodLambda)
+			{
+				// Added on the shane branch, Dec 2026: static void Main() => Run();
+				interpreter.tryToInterpret(((CSharp_MethodLambda) which).returnValue);
 			}
 			interpreter.completedFunction("main", this);
 		}
+	}
+
+	// Added on the shane branch, Dec 2026: the metrics are ready before the first call, even a call
+	// from a static field's initializer, which runs before the methods are visited
+	public void prepareMetrics(EagleInterpreter interpreter)
+	{
+		if (_callMetrics == null)
+		{
+			_callMetrics = new CallMetrics(interpreter._metrics, id.getValue(), id);
+		}
+		if (_argumentsMetrics == null)
+		{
+			_argumentsMetrics = new ArgumentsMetrics(interpreter._metrics, id.getValue(), id);
+		}
+		if (_returnMetrics == null)
+		{
+			_returnMetrics = new ReturnMetrics(interpreter._metrics, id.getValue(), id);
+		}
+	}
+
+	// Added on the shane branch, Dec 2026
+	public boolean returnsVoid()
+	{
+		AbstractToken which = returnType.typeName.getWhich();
+		return which instanceof CSharp_KeywordChoice && ((CSharp_KeywordChoice) which).getValue().equals("void");
 	}
 
 	@Override

@@ -5,6 +5,8 @@ package com.eagle.programmar.CSharp;
 
 import java.util.ArrayList;
 
+import com.eagle.interpret.EagleInterpreter;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.CSharp.CSharp_Argument.CSharp_ArgumentOut;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Comment;
 import com.eagle.tokens.TokenList;
@@ -22,6 +24,27 @@ public class CSharp_ArgumentList extends TokenSequence
 		public @S(10) @NOSPACE PunctuationComma comma;
 		public @S(20) @OPT CSharp_Argument arg;
 		public @S(30) @OPT TokenList<CSharp_Comment> comments;
+	}
+
+	// Added on the shane branch, Dec 2026: the value of each argument, in order (a trailing comma adds none)
+	public ArrayList<EagleValue> interpretValues(EagleInterpreter interpreter)
+	{
+		ArrayList<EagleValue> values = new ArrayList<EagleValue>();
+		if (arg != null && arg.isPresent())
+		{
+			values.add(interpreter.getEagleValue(arg.getExpression()));
+		}
+		if (moreArgs != null && moreArgs.isPresent())
+		{
+			for (CSharp_MoreArguments more : moreArgs._elements)
+			{
+				if (more.arg != null && more.arg.isPresent())
+				{
+					values.add(interpreter.getEagleValue(more.arg.getExpression()));
+				}
+			}
+		}
+		return values;
 	}
 
 	public static CSharp_ArgumentList createArgumentList(ArrayList<CSharp_Expression> args)

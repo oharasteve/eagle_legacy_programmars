@@ -10,6 +10,7 @@ import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.programmar.CSharp.CSharp_Expression;
 import com.eagle.programmar.CSharp.CSharp_Generator;
@@ -17,6 +18,7 @@ import com.eagle.programmar.CSharp.Expressions.CSharp_AdditiveExpression;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Keyword;
 import com.eagle.programmar.CSharp.Terminals.CSharp_KeywordChoice;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Literal;
+import com.eagle.programmar.CSharp.Values.CSharp_ValueText;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.SeparatedList;
@@ -55,7 +57,14 @@ public class CSharp_PrintFunction extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		String val = interpreter.getStrValue(args.exprs.first());
+		// Changed on the shane branch, Dec 2026: WriteLine() with nothing, and a value as C# prints it,
+		// except that a bool stays true or false, which is what the Romanamor tests expect (C# prints True)
+		String val = "";
+		if (args != null && args.isPresent() && args.exprs != null && args.exprs.getPrimaryCount() > 0)
+		{
+			EagleValue value = interpreter.getEagleValue(args.exprs.first());
+			val = value != null && value.isBoolean() ? value.forceStringValue() : CSharp_ValueText.toText(value);
+		}
 		switch (WRITE.getValue())
 		{
 		case "Write":

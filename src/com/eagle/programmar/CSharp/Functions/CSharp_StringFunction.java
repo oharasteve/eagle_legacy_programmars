@@ -22,6 +22,7 @@ public class CSharp_StringFunction extends PrimaryOperator implements EagleRunna
 	public static class CSharp_StringChoice extends TokenChooser
 	{
 		public @CHOICE CSharp_StringFormatFunc XXstringFormatFunction;
+		public @CHOICE CSharp_StringCompareOrdinalFunc XXstringCompareOrdinalFunction;
 	}
 
 	@Override

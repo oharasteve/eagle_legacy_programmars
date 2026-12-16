@@ -46,6 +46,25 @@ public class CSharp_MultiplicativeExpression extends PrecedenceOperator
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
 
+		// Added on the shane branch, Dec 2026: a double on either side makes it double arithmetic
+		if (leftValue.isDouble() || rightValue.isDouble())
+		{
+			double leftDbl = leftValue.forceDoubleValue();
+			double rightDbl = rightValue.forceDoubleValue();
+			switch (oper)
+			{
+			case "*":
+				interpreter.pushDouble(leftDbl * rightDbl);
+				return;
+			case "/":
+				interpreter.pushDouble(leftDbl / rightDbl);
+				return;
+			case "%":
+				interpreter.pushDouble(leftDbl % rightDbl);
+				return;
+			}
+		}
+
 		int leftInt = leftValue.forceIntegerValue();
 		int rightInt = rightValue.forceIntegerValue();
 		switch (oper)

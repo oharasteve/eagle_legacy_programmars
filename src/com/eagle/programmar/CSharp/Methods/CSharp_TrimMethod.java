@@ -26,8 +26,9 @@ public class CSharp_TrimMethod extends PrecedenceOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		// Changed on the shane branch, Dec 2026: was the length, not the trimmed string
 		String leftStr = interpreter.getStrValue(expression);
-		interpreter.pushInt(leftStr.length());
+		interpreter.pushStr(CSharp_TrimEndMethod.trim(leftStr, null, true, true));
 	}
 
 	public static CSharp_Expression generateTrim(CSharp_Expression expr, AbstractToken source)

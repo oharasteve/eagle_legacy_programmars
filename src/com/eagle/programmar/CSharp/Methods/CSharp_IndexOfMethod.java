@@ -40,9 +40,21 @@ public class CSharp_IndexOfMethod extends PrimaryOperator
 	{
 		String str = interpreter.getStrValue(string);
 		String patt = interpreter.getStrValue(pattern);
-		if (scExpr != null && scExpr.isPresent())
+		if (scExpr != null && scExpr.isPresent() && CSharp_StringComparison.isComparison(scExpr.start))
 		{
-			int sc = interpreter.getIntValue(scExpr);
+			// Added on the shane branch, Dec 2026: IndexOf(pattern, StringComparison.X)
+			if (CSharp_StringComparison.ignoresCase(scExpr.start))
+			{
+				interpreter.pushInt(str.toLowerCase().indexOf(patt.toLowerCase()));
+			}
+			else
+			{
+				interpreter.pushInt(str.indexOf(patt));
+			}
+		}
+		else if (scExpr != null && scExpr.isPresent())
+		{
+			int sc = interpreter.getIntValue(scExpr.start);
 			interpreter.pushInt(str.indexOf(patt, sc));
 		}
 		else

@@ -6,6 +6,7 @@ package com.eagle.programmar.CSharp;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.TypeEnum;
 import com.eagle.programmar.CSharp.Symbols.CSharp_Identifier_Reference;
+import com.eagle.programmar.CSharp.Terminals.CSharp_Identifier;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Keyword;
 import com.eagle.programmar.CSharp.Terminals.CSharp_KeywordChoice;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Punctuation;
@@ -20,8 +21,10 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.tokens.punctuation.PunctuationLeftBracket;
+import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationPeriod;
 import com.eagle.tokens.punctuation.PunctuationRightBracket;
+import com.eagle.tokens.punctuation.PunctuationRightParen;
 
 public class CSharp_Type extends TokenSequence implements AbstractType
 {
@@ -79,6 +82,28 @@ public class CSharp_Type extends TokenSequence implements AbstractType
 			public @S(10) CSharp_Punctuation question = new CSharp_Punctuation('?');
 			public @S(20) @OPT CSharp_ExtendsType extendsType;
 		}
+
+		// Added on the shane branch, Dec 2026: a tuple type, (string[] Table, int Scale)
+		public @CHOICE static class CSharp_TupleType extends TokenSequence
+		{
+			public @S(10) PunctuationLeftParen leftParen;
+			public @S(20) @NOSPACE CSharp_TupleTypeElement first;
+			public @S(30) TokenList<CSharp_MoreTupleTypeElements> more;
+			public @S(40) @NOSPACE PunctuationRightParen rightParen;
+		}
+	}
+
+	// Added on the shane branch, Dec 2026: one element of a tuple type, its type and perhaps a name
+	public static class CSharp_TupleTypeElement extends TokenSequence
+	{
+		public @S(10) CSharp_Type elementType;
+		public @S(20) @OPT CSharp_Identifier elementName;
+	}
+
+	public static class CSharp_MoreTupleTypeElements extends TokenSequence
+	{
+		public @S(10) @NOSPACE PunctuationComma comma;
+		public @S(20) CSharp_TupleTypeElement element;
 	}
 
 	public static class CSharp_ExtendsType extends TokenSequence
