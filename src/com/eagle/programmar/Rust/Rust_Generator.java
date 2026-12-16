@@ -4,6 +4,7 @@
 package com.eagle.programmar.Rust;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 import com.eagle.core.AbstractLanguage;
 import com.eagle.generate.AdditiveEnum;
@@ -46,6 +47,7 @@ import com.eagle.programmar.Rust.Expressions.Rust_ParenthesizedExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_RelationalExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_ShiftExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_SubscriptExpression;
+import com.eagle.programmar.Rust.Expressions.Rust_UnsafeExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_VariableExpression;
 import com.eagle.programmar.Rust.Functions.Rust_AbsMethod;
 import com.eagle.programmar.Rust.Functions.Rust_EndsWithMethod;
@@ -166,6 +168,7 @@ public class Rust_Generator
 	// ================== Main program and class ==================
 
 	private Rust_Function _currentFunction = null;
+	private HashSet<String> _staticVariables = new HashSet<String>();
 	private Rust_Function _previousFunction = null;
 
 	private void checkFunction()
@@ -286,6 +289,12 @@ public class Rust_Generator
 		if (isStatic == StaticEnum.STATIC)
 		{
 			if (isKnownConstant(name)) return null;
+			if (_currentFunction == null && initial != null)
+			{
+				// Declared before any function, so the functions share it
+				_staticVariables.add(name);
+				return wrapStatement(Rust_ConstStatement.newStaticMutDeclaration(name, type, initial, source));
+			}
 		}
 		return wrapStatement(Rust_LetStatement.newDataDeclaration(isStatic, name, size, type, initial, source));
 	}
@@ -485,7 +494,12 @@ public class Rust_Generator
 			Rust_Expression subscript, AssignmentEnum oper, Rust_Expression expression, AbstractToken source)
 	{
 		Rust_Variable var = Rust_Variable.generateVariable(name);
-		return Rust_AssignmentExpression.generateAssignment(var, subscript, oper, expression, source);
+		Rust_Expression asgExpr = Rust_AssignmentExpression.generateAssignment(var, subscript, oper, expression, source);
+		if (_staticVariables.contains(name))
+		{
+			return Rust_UnsafeExpression.generateUnsafe(asgExpr, source);
+		}
+		return asgExpr;
 	}
 
 	@Override
@@ -665,7 +679,12 @@ public class Rust_Generator
 	public Rust_Expression newVariableExpression(String name, SubscriptEnum offset,
 			Rust_Expression subscript, AbstractToken source)
 	{
-		return Rust_VariableExpression.generateVariableExpression(name, offset, subscript, source);
+		Rust_Expression varExpr = Rust_VariableExpression.generateVariableExpression(name, offset, subscript, source);
+		if (_staticVariables.contains(name))
+		{
+			return Rust_UnsafeExpression.generateUnsafe(varExpr, source);
+		}
+		return varExpr;
 	}
 
 	@Override
