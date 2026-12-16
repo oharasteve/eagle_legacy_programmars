@@ -55,15 +55,14 @@ public class Java_Variable extends TokenSequence implements EagleRunnable, Abstr
 		}
 		if (subscript != null && subscript.size() > 0)
 		{
-			EagleArray array = (EagleArray) value;
-			int sub = interpreter.getIntValue(subscript.first().expr);
-			EagleValue val = array.getValue(sub);
-			interpreter.pushEagleValue(val);
+			// Shane branch, Dec 2026: every subscript, a[i][j], not only the first
+			for (Java_Subscript sub : subscript._elements)
+			{
+				EagleArray array = (EagleArray) value;
+				value = array.getValue(interpreter.getIntValue(sub.expr));
+			}
 		}
-		else
-		{
-			interpreter.pushEagleValue(value);
-		}
+		interpreter.pushEagleValue(value);
 	}
 
 	public static Java_Variable newVariable(String name)
