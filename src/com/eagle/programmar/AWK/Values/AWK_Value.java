@@ -9,6 +9,7 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.math.EagleDouble;
 import com.eagle.math.EagleHash;
 import com.eagle.math.EagleInteger;
+import com.eagle.math.EagleString;
 import com.eagle.math.EagleValue;
 import com.eagle.tokens.AbstractToken;
 
@@ -255,5 +256,40 @@ public class AWK_Value
 		default:
 			throw new RuntimeException("Unexpected arithmetic operator: " + oper);
 		}
+	}
+
+	// The built-in variables that have a value before the program sets them
+	public static EagleValue builtinDefault(String name)
+	{
+		switch (name)
+		{
+		case "NR":
+		case "NF":
+		case "FNR":
+			return new EagleInteger(0);
+		case "FS":
+		case "OFS":
+			return new EagleString(" ");
+		case "RS":
+		case "ORS":
+			return new EagleString("\n");
+		case "SUBSEP":
+			return new EagleString("\034");
+		case "CONVFMT":
+		case "OFMT":
+			return new EagleString("%.6g");
+		case "FILENAME":
+			return new EagleString("");
+		default:
+			return null;
+		}
+	}
+
+	// A built-in variable as the program has set it, or its initial value
+	public static String builtinStr(EagleInterpreter interpreter, String name)
+	{
+		EagleValue val = interpreter.findGlobalSymbol(name);
+		if (val == null) val = builtinDefault(name);
+		return toStr(val);
 	}
 }

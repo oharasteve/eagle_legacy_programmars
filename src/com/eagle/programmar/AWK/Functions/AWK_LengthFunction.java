@@ -28,13 +28,19 @@ public class AWK_LengthFunction extends PrimaryOperator
 {
 	public @S(10) AWK_Keyword LENGTH = new AWK_Keyword("length");
 	public @S(20) PunctuationLeftParen leftParen;
-	public @S(30) AWK_Expression expr;
+	public @S(30) @OPT AWK_Expression expr; // length() is the length of $0
 	public @S(40) PunctuationRightParen rightParen;
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
 		// The number of characters, or of elements for an array
+		if (expr == null || !expr.isPresent())
+		{
+			// $0, which is always empty: records are not read (rules that need them are refused)
+			interpreter.pushInt(0);
+			return;
+		}
 		EagleValue val;
 		if (expr.getWhich() instanceof AWK_VariableExpression
 				&& !((AWK_VariableExpression) expr.getWhich()).variable.hasSubscript())

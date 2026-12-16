@@ -73,8 +73,7 @@ public class AWK_SplitFunction extends PrimaryOperator implements EagleRunnable
 		}
 		else
 		{
-			EagleValue fs = interpreter.findGlobalSymbol("FS");
-			pieces = splitFS(str, (fs == null) ? " " : AWK_Value.toStr(fs));
+			pieces = splitFS(str, AWK_Value.builtinStr(interpreter, "FS"));
 		}
 
 		AWK_Array array = arrayVar.arrayFor(interpreter, arrayVar);

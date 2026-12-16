@@ -21,12 +21,12 @@ import com.eagle.tokens.punctuation.PunctuationRightParen;
 public class AWK_BuiltinFunction extends PrimaryOperator implements EagleRunnable
 {
 	public @S(10) AWK_KeywordChoice function = new AWK_KeywordChoice("index", "match", "strftime", "tolower",
-			"toupper");
+			"toupper", "atan2", "cos", "exp", "log", "sin", "sqrt");
 	public @S(20) PunctuationLeftParen leftParen;
 	public @S(30) @OPT AWK_ArgumentList argList;
 	public @S(40) PunctuationRightParen rightParen;
 
-	// Added on the shane branch, Dec 2026: index, match, tolower and toupper run
+	// Added on the shane branch, Dec 2026: index, match, tolower, toupper and the arithmetic functions run
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
@@ -86,6 +86,44 @@ public class AWK_BuiltinFunction extends PrimaryOperator implements EagleRunnabl
 			checkArgs(fn, args, 1);
 			interpreter.pushStr(changeCase(AWK_Value.toStr(interpreter.getEagleValue(args.get(0))), true));
 			return;
+		case "atan2":
+		{
+			checkArgs(fn, args, 2);
+			double y = AWK_Value.toNumber(interpreter.getEagleValue(args.get(0)));
+			double x = AWK_Value.toNumber(interpreter.getEagleValue(args.get(1)));
+			interpreter.pushEagleValue(AWK_Value.number(Math.atan2(y, x)));
+			return;
+		}
+		case "cos":
+		case "exp":
+		case "log":
+		case "sin":
+		case "sqrt":
+		{
+			checkArgs(fn, args, 1);
+			double x = AWK_Value.toNumber(interpreter.getEagleValue(args.get(0)));
+			double result;
+			switch (fn)
+			{
+			case "cos":
+				result = Math.cos(x);
+				break;
+			case "exp":
+				result = Math.exp(x);
+				break;
+			case "log":
+				result = Math.log(x);
+				break;
+			case "sin":
+				result = Math.sin(x);
+				break;
+			default:
+				result = Math.sqrt(x);
+				break;
+			}
+			interpreter.pushEagleValue(AWK_Value.number(result));
+			return;
+		}
 		default:
 			throw new RuntimeException(fn + "() is not supported");
 		}

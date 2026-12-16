@@ -16,8 +16,10 @@ import com.eagle.programmar.AWK.AWK_ArgumentList.AWK_MoreArguments;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.Expressions.AWK_ImplicitConcatExpression;
 import com.eagle.programmar.AWK.Expressions.AWK_ParenthesizedExpression;
+import com.eagle.programmar.AWK.Expressions.AWK_RelationalExpression;
 import com.eagle.programmar.AWK.Terminals.AWK_KeywordChoice;
 import com.eagle.programmar.AWK.Values.AWK_Format;
+import com.eagle.programmar.AWK.Values.AWK_Output;
 import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
@@ -89,11 +91,19 @@ public class AWK_PrintStatement extends TokenSequence
 			throw new RuntimeException(PRINT.getValue() + " without arguments prints $0; input records are not supported");
 		}
 
+		// print x > "file"
+		AWK_RelationalExpression redirect = redirection();
+		String target = null;
+		if (redirect != null)
+		{
+			target = AWK_Value.toStr(interpreter.getEagleValue(redirect.right));
+		}
+
 		if (PRINT.getValue().equalsIgnoreCase("printf"))
 		{
 			// The first argument is the format; no newline unless the format has one
 			ArrayList<EagleValue> vals = new ArrayList<EagleValue>();
-			for (AWK_Expression arg : arguments(args))
+			for (AWK_Expression arg : arguments(args, redirect))
 			{
 				EagleValue val = interpreter.getEagleValue(arg);
 				vals.add(val);
@@ -102,17 +112,18 @@ public class AWK_PrintStatement extends TokenSequence
 			_metrics.calledWith(argTypes);
 			String fmt = AWK_Value.toStr(vals.get(0));
 			EagleValue[] rest = vals.subList(1, vals.size()).toArray(new EagleValue[0]);
-			System.out.print(AWK_Format.sprintf(fmt, rest));
+			AWK_Output.write(interpreter, target, AWK_Format.sprintf(fmt, rest));
 			return;
 		}
 
 		// print separates its arguments with OFS (a blank) and ends with ORS (a newline).
 		// An argument that is a concatenation is printed piece by piece, which is the same text.
+		String ofs = AWK_Value.builtinStr(interpreter, "OFS");
 		StringBuilder sb = new StringBuilder();
 		boolean first = true;
-		for (AWK_Expression arg : arguments(args))
+		for (AWK_Expression arg : arguments(args, redirect))
 		{
-			if (!first) sb.append(' ');
+			if (!first) sb.append(ofs);
 			first = false;
 			for (AWK_Expression piece : pieces(arg))
 			{
@@ -122,7 +133,36 @@ public class AWK_PrintStatement extends TokenSequence
 			}
 		}
 		_metrics.calledWith(argTypes);
-		System.out.println(sb.toString());
+		sb.append(AWK_Value.builtinStr(interpreter, "ORS"));
+		AWK_Output.write(interpreter, target, sb.toString());
+	}
+
+	// Without parentheses, a last argument x > y is x written to the file y, not a comparison
+	private AWK_RelationalExpression redirection()
+	{
+		if (params == null || !(params.getWhich() instanceof AWK_Print_NoParens)) return null;
+		AWK_ArgumentList argList = ((AWK_Print_NoParens) params.getWhich()).argList;
+		AWK_Expression last = argList.expr;
+		if (argList.more != null && argList.more.size() > 0)
+		{
+			last = argList.more._elements.get(argList.more.size() - 1).expr;
+		}
+		if (last.getWhich() instanceof AWK_RelationalExpression)
+		{
+			AWK_RelationalExpression rel = (AWK_RelationalExpression) last.getWhich();
+			if (rel.operator.getValue().equals(">")) return rel;
+		}
+		return null;
+	}
+
+	private static ArrayList<AWK_Expression> arguments(AWK_ArgumentList argList, AWK_RelationalExpression redirect)
+	{
+		ArrayList<AWK_Expression> args = arguments(argList);
+		if (redirect != null)
+		{
+			args.set(args.size() - 1, redirect.left);
+		}
+		return args;
 	}
 
 	private static ArrayList<AWK_Expression> arguments(AWK_ArgumentList argList)
@@ -185,6 +225,11 @@ public class AWK_PrintStatement extends TokenSequence
 		else
 		{
 			throw new RuntimeException("Unable to handle " + which1);
+		}
+
+		if (redirection() != null)
+		{
+			throw new RuntimeException("print redirected to a file (print x > y) cannot be transformed yet");
 		}
 
 		ArrayList<AbstractExpression> pieces = new ArrayList<AbstractExpression>();

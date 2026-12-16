@@ -16,6 +16,7 @@ import com.eagle.programmar.AWK.Statements.AWK_ExitStatement.AWK_ExitException;
 import com.eagle.programmar.AWK.Terminals.AWK_Comment;
 import com.eagle.programmar.AWK.Terminals.AWK_EndOfLine;
 import com.eagle.programmar.AWK.Terminals.AWK_KeywordChoice;
+import com.eagle.programmar.AWK.Values.AWK_Output;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenList;
@@ -95,6 +96,7 @@ public class AWK_Program extends AbstractLanguage
 							"Rules other than BEGIN read input records, which are not supported (exit in BEGIN skips them)");
 				}
 			}
+			AWK_Output.closeAll(interpreter);
 			return;
 		}
 		catch (AWK_ExitException ex)
@@ -108,6 +110,10 @@ public class AWK_Program extends AbstractLanguage
 		catch (AWK_ExitException ex)
 		{
 			if (ex._exitCode != null) interpreter._exitCode = ex._exitCode.intValue();
+		}
+		finally
+		{
+			AWK_Output.closeAll(interpreter);
 		}
 	}
 

@@ -103,7 +103,9 @@ public class AWK_Variable extends TokenSequence
 	public EagleValue lookup(EagleInterpreter interpreter)
 	{
 		if (isLocal()) return interpreter.findSymbol(id.getValue());
-		return interpreter.findGlobalSymbol(id.getValue());
+		EagleValue val = interpreter.findGlobalSymbol(id.getValue());
+		if (val == null) val = AWK_Value.builtinDefault(id.getValue()); // NR, FS, ...
+		return val;
 	}
 
 	private void bind(EagleInterpreter interpreter, AbstractToken token, EagleValue val)
