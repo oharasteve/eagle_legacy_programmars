@@ -35,11 +35,13 @@ public class TCL_Program extends AbstractLanguage
 		super(TCL, new TCL_Syntax());
 	}
 
+	// Shane branch, Dec 2026: Tcl writes a true condition as 1, a false one as 0,
+	// as in puts [expr {2 > 1}]
 	@Override
 	public String booleanName(boolean flag)
 	{
-		if (flag) return "$true";
-		return "$false";
+		if (flag) return "1";
+		return "0";
 	}
 
 	@Override

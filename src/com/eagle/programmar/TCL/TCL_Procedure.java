@@ -10,6 +10,8 @@ import com.eagle.generate.StaticEnum;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.interpret.EagleRunnableWithResult.Eagle_Statement_Result;
+import com.eagle.math.EagleValue;
 import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.metrics.AssignMetrics;
 import com.eagle.metrics.CallMetrics;
@@ -22,6 +24,7 @@ import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.scope.EagleScope;
 import com.eagle.scope.EagleScope.EagleScopeInterface;
 import com.eagle.tokens.AbstractFunction;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -59,6 +62,15 @@ public class TCL_Procedure extends TokenSequence
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		startMetrics(interpreter);
+
+		// Don't do anything here.
+		// We searched for all the functions in a preliminary pass
+		// And we only evaluate when it is called
+	}
+
+	private void startMetrics(EagleInterpreter interpreter)
+	{
 		if (_callMetrics == null)
 		{
 			_callMetrics = new CallMetrics(interpreter._metrics, id.getValue(), id);
@@ -71,10 +83,73 @@ public class TCL_Procedure extends TokenSequence
 		{
 			_returnMetrics = new ReturnMetrics(interpreter._metrics, id.getValue(), id);
 		}
+	}
 
-		// Don't do anything here.
-		// We searched for all the functions in a preliminary pass
-		// And we only evaluate when it is called
+	// Call this proc with the argument values, leaving its result on the stack.
+	// The result is what 'return' gave, or else the result of the last command.
+	public void call(EagleInterpreter interpreter, ArrayList<EagleValue> args, AbstractToken caller)
+	{
+		startMetrics(interpreter);
+		String name = id.getValue();
+
+		// Make sure the function args match up; a last parameter named 'args' takes the rest
+		int argCount = args.size();
+		int paramCount = 0;
+		if (vars != null && vars.isPresent())
+		{
+			paramCount = vars.size();
+		}
+		boolean restArgs = paramCount > 0
+				&& vars._elements.get(paramCount - 1).getValue().equals("args");
+		if (restArgs ? argCount < paramCount - 1 : argCount != paramCount)
+		{
+			throw new RuntimeException(
+					"Procedure " + name + " expects #args = " + paramCount + ", but was given " + argCount);
+		}
+
+		// Each call has its own frame, so recursion keeps its variables apart
+		TCL_Frame frame = new TCL_Frame(this, interpreter._symbolTable.getScope());
+		interpreter.callingFunction(name, frame);
+
+		// Now assign all the parameters
+		ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
+		for (int i = 0; i < paramCount; i++)
+		{
+			TCL_Variable_Definition param = vars._elements.get(i);
+			EagleValue val;
+			if (restArgs && i == paramCount - 1)
+			{
+				val = TCL_List.toArray(new ArrayList<EagleValue>(args.subList(i, argCount)));
+			}
+			else
+			{
+				val = args.get(i);
+			}
+			interpreter.setSymbolInScope(param, param.getValue(), frame, val);
+			argTypes.add(val.getType());
+		}
+
+		// Prepare to evaluate the method
+		long startTime = System.nanoTime();
+
+		// And transfer control to the method
+		Eagle_Statement_Result result = interpreter.tryToInterpret(body);
+		if (result != Eagle_Statement_Result.RETURN)
+		{
+			// The 'return' statement already put its value on the runtime stack
+			interpreter.pushEagleValue(frame.getResult());
+		}
+
+		long elapsedTime = System.nanoTime() - startTime;
+		if (caller.getFileName() != null)
+		{
+			// Not for a call inside a "string [with a command]", parsed again each time it runs
+			_callMetrics.addCallFrom(caller, elapsedTime);
+		}
+		_argumentsMetrics.calledWith(argTypes);
+
+		// Now remove all those parameters
+		interpreter.completedFunction(name, frame);
 	}
 
 	@Override

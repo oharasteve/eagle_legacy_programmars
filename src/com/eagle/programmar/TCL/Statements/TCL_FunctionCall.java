@@ -11,10 +11,10 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_Frame;
 import com.eagle.programmar.TCL.TCL_Procedure;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Symbols.TCL_Function_Reference;
-import com.eagle.programmar.TCL.Symbols.TCL_Variable_Definition;
-import com.eagle.scope.EagleScope;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
@@ -29,7 +29,7 @@ public class TCL_FunctionCall extends TokenSequence
 		implements EagleRunnable, EagleTransformableStatement
 {
 	public @S(10) TCL_Function_Reference function;
-	public @S(20) @OPT TokenList<TCL_Expression> callArguments;
+	public @S(20) @OPT TokenList<TCL_Word> callArguments;
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)
@@ -44,54 +44,19 @@ public class TCL_FunctionCall extends TokenSequence
 		}
 		TCL_Procedure proc = (TCL_Procedure) fn;
 
-		// Make sure the function args match up
-		int argCount = 0;
+		ArrayList<EagleValue> args = new ArrayList<EagleValue>();
 		if (callArguments != null && callArguments.isPresent())
 		{
-			argCount = callArguments.size();
-		}
-		int paramCount = 0;
-		if (proc.vars != null)
-		{
-			paramCount = proc.vars.size();
-		}
-		if (argCount != paramCount)
-		{
-			throw new RuntimeException(
-					"Procedure " + name + " expects #args = " + paramCount + ", but was given " + argCount);
+			for (TCL_Expression expr : callArguments._elements)
+			{
+				args.add(interpreter.getEagleValue(expr));
+			}
 		}
 
-		// Now assign all the parameters
-		ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
-		for (int i = 0; i < argCount; i++)
-		{
-			TCL_Expression expr = callArguments._elements.get(i);
-			TCL_Variable_Definition param = proc.vars._elements.get(i);
-			EagleValue val = interpreter.getEagleValue(expr);
+		proc.call(interpreter, args, this);
 
-			// Make sure Scope is in the CALLED function, not the CALLER
-			EagleScope saveScope = interpreter._symbolTable.getScope();
-			interpreter._symbolTable.setScope(proc.getScope());
-			interpreter.setSymbol(param, param.getValue(), val);
-			interpreter._symbolTable.setScope(saveScope);
-
-			argTypes.add(val.getType());
-		}
-
-		// Prepare to evaluate the method
-		long startTime = System.nanoTime();
-
-		// And transfer control to the method
-		interpreter.callingFunction(name, proc);
-		interpreter.tryToInterpret(proc.body);
-
-		// The result was already put on the runtime stack
-		long elapsedTime = System.nanoTime() - startTime;
-		proc._callMetrics.addCallFrom(this, elapsedTime);
-		proc._argumentsMetrics.calledWith(argTypes);
-
-		// Now remove all those parameters
-		interpreter.completedFunction(name, proc);
+		// A command on its own: keep its result, in case it is the last one in a proc
+		TCL_Frame.setResult(interpreter, interpreter.popEagleValue());
 	}
 
 	@Override

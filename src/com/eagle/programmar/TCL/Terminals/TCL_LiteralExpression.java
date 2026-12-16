@@ -10,6 +10,7 @@ import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_List;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -34,7 +35,8 @@ public class TCL_LiteralExpression extends TerminalLiteralExpression
 			// Check for an escape before the [] or $
 			if (prevCh == '\\')
 			{
-				piece.append(ch);	// Take this character, no matter what it is
+				piece.append(TCL_List.backslash(ch));	// \n is a newline, \$ is a dollar sign
+				ch = ' ';	// So a doubled backslash does not escape the next character
 			}
 			else if (ch == '\\')
 			{
@@ -48,11 +50,16 @@ public class TCL_LiteralExpression extends TerminalLiteralExpression
 					piece.setLength(0);
 				}
 				
-				int secondBracket = fmt.indexOf(']', sc + 1);
+				// Commands nest, as in [a [expr {$n + 1}]]
+				int secondBracket = matchingBracket(fmt, sc);
 				if (secondBracket < 0) throw new RuntimeException("Missing ] in: " + fmt);
 				String var1 = fmt.substring(sc, secondBracket + 1); // Leave in the brackets
 				pieces.add(LiteralPiece.addVar(var1));
 				sc = secondBracket;
+			}
+			else if (ch == '$' && (sc + 1 >= nc || !isNameChar(fmt.charAt(sc + 1))))
+			{
+				piece.append(ch);	// A $ that is not followed by a name is just a $
 			}
 			else if (ch == '$')
 			{
@@ -65,8 +72,8 @@ public class TCL_LiteralExpression extends TerminalLiteralExpression
 				int endDollar = sc + 1;
 				while (endDollar < nc)
 				{
-					// Stop on a space or comma or ....
-					if (" ,)".indexOf(fmt.charAt(endDollar)) >= 0) break;
+					// A variable name is letters, digits, underscores and :: namespaces
+					if (!isNameChar(fmt.charAt(endDollar))) break;
 					endDollar++;
 				}
 				String var2 = fmt.substring(sc, endDollar);
@@ -89,6 +96,34 @@ public class TCL_LiteralExpression extends TerminalLiteralExpression
 		}
 	
 		return pieces;
+	}
+
+	private static boolean isNameChar(char ch)
+	{
+		return Character.isLetterOrDigit(ch) || ch == '_' || ch == ':';
+	}
+
+	private static int matchingBracket(String fmt, int sc)
+	{
+		int depth = 0;
+		for (int i = sc; i < fmt.length(); i++)
+		{
+			char ch = fmt.charAt(i);
+			if (ch == '\\')
+			{
+				i++;
+			}
+			else if (ch == '[')
+			{
+				depth++;
+			}
+			else if (ch == ']')
+			{
+				depth--;
+				if (depth == 0) return i;
+			}
+		}
+		return -1;
 	}
 
 	public static String interpret(EagleInterpreter interpreter, String fmt,

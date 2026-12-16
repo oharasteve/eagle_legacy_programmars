@@ -76,7 +76,7 @@ public class TCL_IfStatement extends TokenSequence
 			}
 		}
 
-		boolean cond = interpreter.getBoolValue(condition);
+		boolean cond = TCL_Expression.isTrue(interpreter, condition);
 		_metrics.get(0).completedIf(cond);
 		if (cond)
 		{
@@ -90,7 +90,7 @@ public class TCL_IfStatement extends TokenSequence
 			{
 				for (TCL_ElseIfClause elseIfClause : elseIfClauses._elements)
 				{
-					boolean cond2 = interpreter.getBoolValue(elseIfClause.condition);
+					boolean cond2 = TCL_Expression.isTrue(interpreter, elseIfClause.condition);
 					_metrics.get(seq).completedIf(cond2);
 					if (cond2)
 					{

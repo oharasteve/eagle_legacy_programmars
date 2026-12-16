@@ -49,7 +49,7 @@ public class TCL_MultiplicativeExpression extends PrecedenceOperator
 			interpreter.pushInt(leftInt * rightInt);
 			return;
 		case "/":
-			interpreter.pushInt(leftInt / rightInt);
+			interpreter.pushInt(Math.floorDiv(leftInt, rightInt));	// Tcl rounds down: -7 / 2 is -4
 			return;
 		case "%":
 			interpreter.pushInt(Math.floorMod(leftInt, rightInt));

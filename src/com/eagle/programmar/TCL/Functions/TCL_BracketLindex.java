@@ -3,14 +3,17 @@
 
 package com.eagle.programmar.TCL.Functions;
 
+import java.util.ArrayList;
+
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.math.EagleArray;
+import com.eagle.math.EagleString;
 import com.eagle.math.EagleValue;
-import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_List;
 import com.eagle.programmar.TCL.TCL_Variable;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -28,16 +31,26 @@ public class TCL_BracketLindex extends PrimaryOperator
 	public @S(10) PunctuationLeftBracket leftBracket;
 	public @S(20) TCL_Keyword LINDEX = new TCL_Keyword("lindex");
 	public @S(30) TCL_Variable arrayVar;
-	public @S(40) TCL_Expression index;
+	public @S(40) TCL_Word index;
 	public @S(50) PunctuationRightBracket rightBracket;
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		EagleValue value = interpreter.getEagleValue(arrayVar);
-		EagleArray array = (EagleArray) value;
-		int i = interpreter.getIntValue(index);
-		interpreter.pushEagleValue(array.getValue(i));
+		EagleValue list = interpreter.getEagleValue(arrayVar);
+		interpreter.pushEagleValue(element(list, interpreter.getStrValue(index)));
+	}
+
+	// Any string is also a list; an index out of range gives an empty string
+	public static EagleValue element(EagleValue listValue, String index)
+	{
+		ArrayList<EagleValue> list = TCL_List.toList(listValue);
+		int i = TCL_List.index(index, list.size());
+		if (i < 0 || i >= list.size())
+		{
+			return new EagleString("");
+		}
+		return list.get(i);
 	}
 
 	@Override

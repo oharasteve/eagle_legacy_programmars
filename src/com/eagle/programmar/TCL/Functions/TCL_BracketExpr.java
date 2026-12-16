@@ -13,7 +13,9 @@ import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
 import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.tokens.punctuation.PunctuationLeftBrace;
 import com.eagle.tokens.punctuation.PunctuationLeftBracket;
+import com.eagle.tokens.punctuation.PunctuationRightBrace;
 import com.eagle.tokens.punctuation.PunctuationRightBracket;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
@@ -23,7 +25,9 @@ public class TCL_BracketExpr extends PrimaryOperator
 {
 	public @S(10) PunctuationLeftBracket leftBracket;
 	public @S(20) TCL_Keyword EXPR = new TCL_Keyword("expr");
+	public @S(25) @OPT PunctuationLeftBrace leftBrace;
 	public @S(30) TCL_Expression expression;
+	public @S(35) @OPT PunctuationRightBrace rightBrace;
 	public @S(40) PunctuationRightBracket rightBracket;
 
 	@Override

@@ -6,9 +6,10 @@ package com.eagle.programmar.TCL.Statements;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult;
+import com.eagle.math.EagleString;
 import com.eagle.math.EagleValue;
-import com.eagle.programmar.TCL.TCL_Expression;
 import com.eagle.programmar.TCL.TCL_Procedure;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenSequence;
@@ -23,12 +24,16 @@ public class TCL_ReturnStatement extends TokenSequence
 		implements AbstractStatement, EagleRunnableWithResult, EagleTransformableStatement
 {
 	public @S(10) @DOC("TclCmd/return.html") TCL_Keyword RETURN = new TCL_Keyword("return");
-	public @S(20) TCL_Expression expr;
+	public @S(20) @OPT TCL_Word expr;
 
 	@Override
 	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
 	{
-		EagleValue val = interpreter.getEagleValue(expr);
+		EagleValue val = new EagleString("");
+		if (expr != null && expr.isPresent())
+		{
+			val = interpreter.getEagleValue(expr);
+		}
 		interpreter.pushEagleValue(val);
 
 		AbstractToken parent = this.getParent();

@@ -46,7 +46,7 @@ public class TCL_WhileStatement extends TokenSequence
 		Eagle_Statement_Result result = Eagle_Statement_Result.NORMAL;
 		while (true)
 		{
-			boolean keepGoing = interpreter.getBoolValue(condition);
+			boolean keepGoing = TCL_Expression.isTrue(interpreter, condition);
 			if (!keepGoing) break;
 
 			metric.iterate();

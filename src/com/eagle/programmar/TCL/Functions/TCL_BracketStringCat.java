@@ -12,6 +12,7 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
 import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenList;
@@ -30,7 +31,7 @@ public class TCL_BracketStringCat extends PrimaryOperator
 	public @S(10) PunctuationLeftBracket leftBracket;
 	public @S(20) TCL_Keyword STRING = new TCL_Keyword("string");
 	public @S(30) TCL_Keyword CAT = new TCL_Keyword("cat");
-	public @S(40) TokenList<TCL_Expression> strings;
+	public @S(40) TokenList<TCL_Word> strings;
 	public @S(50) PunctuationRightBracket rightBracket;
 
 	private @SKIP ArgumentsMetrics _metrics = null;

@@ -6,7 +6,7 @@ package com.eagle.programmar.TCL.Functions;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -24,7 +24,7 @@ public class TCL_BracketStringLength extends PrimaryOperator
 	public @S(10) PunctuationLeftBracket leftBracket;
 	public @S(20) TCL_Keyword STRING = new TCL_Keyword("string");
 	public @S(30) TCL_Keyword LENGTH = new TCL_Keyword("length");
-	public @S(40) TCL_Expression expr;
+	public @S(40) TCL_Word expr;
 	public @S(50) PunctuationRightBracket rightBracket;
 
 	@Override
