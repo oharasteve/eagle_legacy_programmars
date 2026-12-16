@@ -197,16 +197,16 @@ public final class JsBuiltins
 		case "trim": return fn(name, (in, t, args) -> JsValues.str(JsValues.toText(t).trim()));
 		case "trimStart": return fn(name, (in, t, args) -> JsValues.str(JsValues.toText(t).replaceAll("^\\s+", "")));
 		case "trimEnd": return fn(name, (in, t, args) -> JsValues.str(JsValues.toText(t).replaceAll("\\s+$", "")));
-		case "indexOf": return fn(name, (in, t, args) -> JsValues.num(JsValues.toText(t).indexOf(s(args, 0), args.size() > 1 ? (int) n(args, 1) : 0)));
-		case "lastIndexOf": return fn(name, (in, t, args) -> JsValues.num(JsValues.toText(t).lastIndexOf(s(args, 0))));
-		case "includes": return fn(name, (in, t, args) -> JsValues.bool(JsValues.toText(t).contains(s(args, 0))));
-		case "startsWith": return fn(name, (in, t, args) -> JsValues.bool(JsValues.toText(t).startsWith(s(args, 0))));
-		case "endsWith": return fn(name, (in, t, args) -> JsValues.bool(JsValues.toText(t).endsWith(s(args, 0))));
+		case "indexOf": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); return JsValues.num(x.indexOf(s(args, 0), position(args, 1, 0, x.length()))); });
+		case "lastIndexOf": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); boolean nan = Double.isNaN(n(args, 1)); return JsValues.num(x.lastIndexOf(s(args, 0), nan ? x.length() : position(args, 1, x.length(), x.length()))); });
+		case "includes": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); return JsValues.bool(x.indexOf(s(args, 0), position(args, 1, 0, x.length())) >= 0); });
+		case "startsWith": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); return JsValues.bool(x.startsWith(s(args, 0), position(args, 1, 0, x.length()))); });
+		case "endsWith": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); return JsValues.bool(x.substring(0, position(args, 1, x.length(), x.length())).endsWith(s(args, 0))); });
 		case "charAt": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); int i = (int) n(args, 0); return JsValues.str(i >= 0 && i < x.length() ? String.valueOf(x.charAt(i)) : ""); });
 		case "charCodeAt": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); int i = args.isEmpty() ? 0 : (int) n(args, 0); return i >= 0 && i < x.length() ? JsValues.num(x.charAt(i)) : JsValues.num(Double.NaN); });
 		case "slice": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); int[] r = range(x.length(), args); return JsValues.str(r[0] < r[1] ? x.substring(r[0], r[1]) : ""); });
-		case "substring": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); int a0 = clamp((int) n(args, 0), x.length()); int a1 = args.size() > 1 ? clamp((int) n(args, 1), x.length()) : x.length(); return JsValues.str(x.substring(Math.min(a0, a1), Math.max(a0, a1))); });
-		case "substr": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); int a0 = clamp((int) n(args, 0), x.length()); int len = args.size() > 1 ? (int) n(args, 1) : x.length() - a0; return JsValues.str(x.substring(a0, Math.min(x.length(), a0 + Math.max(0, len)))); });
+		case "substring": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); int a0 = position(args, 0, 0, x.length()); int a1 = position(args, 1, x.length(), x.length()); return JsValues.str(x.substring(Math.min(a0, a1), Math.max(a0, a1))); });
+		case "substr": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); int start = (int) n(args, 0); start = clamp(start < 0 ? x.length() + start : start, x.length()); int len = isMissing(args, 1) ? x.length() - start : (int) n(args, 1); return JsValues.str(x.substring(start, Math.min(x.length(), start + Math.max(0, len)))); });
 		case "split": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); ArrayList<EagleValue> out = new ArrayList<EagleValue>(); if (args.isEmpty()) out.add(JsValues.str(x)); else { String sep = s(args, 0); if (sep.isEmpty()) for (char c : x.toCharArray()) out.add(JsValues.str(String.valueOf(c))); else for (String part : x.split(java.util.regex.Pattern.quote(sep), -1)) out.add(JsValues.str(part)); } return array(out); });
 		case "replace": return fn(name, (in, t, args) -> { String x = JsValues.toText(t); String from = s(args, 0); int i = x.indexOf(from); return JsValues.str(i < 0 ? x : x.substring(0, i) + s(args, 1) + x.substring(i + from.length())); });
 		case "replaceAll": return fn(name, (in, t, args) -> JsValues.str(JsValues.toText(t).replace(s(args, 0), s(args, 1))));
@@ -222,10 +222,17 @@ public final class JsBuiltins
 
 	private static int clamp(int i, int len) { return Math.max(0, Math.min(i, len)); }
 
+	// An optional argument that was left out or passed as undefined takes its default.
+	private static boolean isMissing(List<EagleValue> args, int i) { return a(args, i) instanceof JsValues.JsUndefined; }
+
+	// A string position argument (startsWith, indexOf, substring ...): missing gives the default,
+	// NaN counts as 0, and the result is clamped to 0..len.
+	private static int position(List<EagleValue> args, int i, int dflt, int len) { return isMissing(args, i) ? dflt : clamp((int) n(args, i), len); }
+
 	private static int[] range(int len, List<EagleValue> args)
 	{
-		int start = args.isEmpty() || JsValues.isNullish(a(args, 0)) ? 0 : (int) n(args, 0);
-		int end = args.size() < 2 || JsValues.isNullish(a(args, 1)) ? len : (int) n(args, 1);
+		int start = isMissing(args, 0) ? 0 : (int) n(args, 0);
+		int end = isMissing(args, 1) ? len : (int) n(args, 1);
 		if (start < 0) start = Math.max(0, len + start);
 		if (end < 0) end = Math.max(0, len + end);
 		return new int[] { clamp(start, len), clamp(end, len) };
