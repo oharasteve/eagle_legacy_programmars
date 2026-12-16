@@ -25,7 +25,7 @@ public class Bash_LiteralExpression extends TerminalLiteralExpression
 	{
 		if (fmt.startsWith("'"))
 		{
-			return fmt.substring(1, fmt.length() - 2);
+			return fmt.substring(1, fmt.length() - 1);
 		}
 		if (fmt.indexOf('$') < 0)
 		{

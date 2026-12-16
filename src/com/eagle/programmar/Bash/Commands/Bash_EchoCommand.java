@@ -17,6 +17,7 @@ import com.eagle.programmar.Bash.Bash_Program;
 import com.eagle.programmar.Bash.Commands.Bash_Function.Bash_Function_Explicit;
 import com.eagle.programmar.Bash.Terminals.Bash_Argument;
 import com.eagle.programmar.Bash.Terminals.Bash_Keyword;
+import com.eagle.programmar.Bash.Terminals.Bash_Literal;
 import com.eagle.programmar.Bash.Terminals.Bash_LiteralExpression;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
@@ -57,6 +58,10 @@ public class Bash_EchoCommand extends TokenSequence
 		{
 			Bash_Expression expr = (Bash_Expression) which;
 			fmt = interpreter.getStrValue(expr);
+			if (expr.getWhich() instanceof Bash_Literal && ((Bash_Literal) expr.getWhich()).getValue().startsWith("'"))
+			{
+				fmt = "'" + fmt + "'"; // No variables inside single quotes
+			}
 		}
 		else if (which instanceof Bash_Argument)
 		{
