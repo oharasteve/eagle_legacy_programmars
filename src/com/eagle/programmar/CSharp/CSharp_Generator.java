@@ -823,4 +823,38 @@ public class CSharp_Generator extends EagleGenerator<CSharp_Statement, CSharp_Ex
 	{
 		throw new RuntimeException("The CSharp_Generator has no word for a function type yet");
 	}
+
+	// Added on the shane branch, Dec 2026, for Java as a source language: length only so far
+
+	@Override
+	public CSharp_Expression newStripFunction(CSharp_Expression expr, boolean leading, boolean trailing,
+			AbstractToken source)
+	{
+		throw new RuntimeException("The CSharp_Generator has no word for strip yet");
+	}
+
+	@Override
+	public CSharp_Expression newArrayLength(CSharp_Expression expr, AbstractToken source)
+	{
+		return newLengthFunction(expr, source);
+	}
+
+	@Override
+	public CSharp_Type newArrayType(CSharp_Type elementType, AbstractToken source)
+	{
+		throw new RuntimeException("The CSharp_Generator has no word for an array type yet");
+	}
+
+	@Override
+	public CSharp_Expression newArrayElement(String name, CSharp_Expression index, AbstractToken source)
+	{
+		return newVariableExpression(name, SubscriptEnum.FIRST_IS_ZERO, index, source);
+	}
+
+	@Override
+	public CSharp_Expression newFunctionValueCall(CSharp_Expression function, String methodName,
+			ArrayList<CSharp_Expression> args, AbstractToken source)
+	{
+		throw new RuntimeException("The CSharp_Generator has no word for a function value yet");
+	}
 }

@@ -4,6 +4,8 @@
 package com.eagle.programmar.Java;
 
 import com.eagle.programmar.Generate.ModernGenerator;
+import com.eagle.programmar.Java.Expressions.Java_ArrayLengthExpression;
+import com.eagle.programmar.Java.Expressions.Java_SubfieldExpression;
 import com.eagle.programmar.Java.Expressions.Java_TrueFalseExpression;
 import java.util.ArrayList;
 
@@ -59,6 +61,7 @@ import com.eagle.programmar.Java.Methods.Java_EndsWithMethod;
 import com.eagle.programmar.Java.Methods.Java_IndexOfMethod;
 import com.eagle.programmar.Java.Methods.Java_LengthMethod;
 import com.eagle.programmar.Java.Methods.Java_StartsWithMethod;
+import com.eagle.programmar.Java.Methods.Java_StripMethod;
 import com.eagle.programmar.Java.Methods.Java_SubstringMethod;
 import com.eagle.programmar.Java.Methods.Java_ToStringMethod;
 import com.eagle.programmar.Java.Methods.Java_TrimMethod;
@@ -831,5 +834,42 @@ public class Java_Generator
 	public Java_Type newFunctionType(ArrayList<Java_Type> params, Java_Type returns, AbstractToken source)
 	{
 		throw new RuntimeException("The Java_Generator has no word for a function type yet");
+	}
+
+	// Added on the shane branch, Dec 2026, for Java as a source language
+
+	@Override
+	public Java_Expression newStripFunction(Java_Expression expr, boolean leading, boolean trailing,
+			AbstractToken source)
+	{
+		String which = leading ? (trailing ? "strip" : "stripLeading") : "stripTrailing";
+		return Java_StripMethod.generateStrip(expr, which, source);
+	}
+
+	@Override
+	public Java_Expression newArrayLength(Java_Expression expr, AbstractToken source)
+	{
+		return Java_ArrayLengthExpression.generateArrayLength(expr, source);
+	}
+
+	@Override
+	public Java_Type newArrayType(Java_Type elementType, AbstractToken source)
+	{
+		return Java_Type.newArrayType(elementType);
+	}
+
+	@Override
+	public Java_Expression newArrayElement(String name, Java_Expression index, AbstractToken source)
+	{
+		return newVariableExpression(name, SubscriptEnum.FIRST_IS_ZERO, index, source);
+	}
+
+	@Override
+	public Java_Expression newFunctionValueCall(Java_Expression function, String methodName,
+			ArrayList<Java_Expression> args, AbstractToken source)
+	{
+		Java_Expression invoke = Java_MethodInvocation.generateInvocation(Java_Variable.newVariable(methodName),
+				args, null, source);
+		return new Java_SubfieldExpression().generateSubfield(function, invoke, source);
 	}
 }
