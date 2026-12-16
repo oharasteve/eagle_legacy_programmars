@@ -16,6 +16,8 @@ import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
 import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 import com.eagle.generate.TypeEnum;
+import com.eagle.programmar.Javascript.Terminals.Javascript_Literal;
+import com.eagle.programmar.Javascript.Expressions.Javascript_AdditiveExpression;
 
 public class Javascript_StringFunction extends PrimaryOperator implements EagleRunnable
 {
@@ -44,5 +46,25 @@ public class Javascript_StringFunction extends PrimaryOperator implements EagleR
 		strFunc.rightParen = new PunctuationRightParen();
 		strFunc.setTransformationSource(source);
 		return TypeScript_Generator.wrapExpression(strFunc);
+	}
+
+	// A string whatever the profile says: a literal, String(x), or a + with a string on one side.
+	// A source without a profile may call any printed value a string, and the stream's write takes only strings.
+	public static boolean isStringForSure(Javascript_Expression expr)
+	{
+		AbstractToken which = expr.getWhich();
+		if (which instanceof Javascript_Literal || which instanceof Javascript_StringFunction) return true;
+		if (which instanceof Javascript_AdditiveExpression)
+		{
+			Javascript_AdditiveExpression add = (Javascript_AdditiveExpression) which;
+			return "+".equals(add.operator.getValue()) && (isStringForSure(add.left) || isStringForSure(add.right));
+		}
+		return false;
+	}
+
+	public static Javascript_Expression generateStringForSure(Javascript_Expression expr, AbstractToken source)
+	{
+		if (isStringForSure(expr)) return expr;
+		return generateString(null, expr, source);
 	}
 }

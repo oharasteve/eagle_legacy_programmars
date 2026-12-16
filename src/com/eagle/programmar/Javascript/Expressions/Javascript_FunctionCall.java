@@ -165,7 +165,7 @@ public class Javascript_FunctionCall extends PrimaryOperator
 			{
 				line = Javascript_Literal.generateLiteralExpression("", source);
 			}
-			args.add(Javascript_StringFunction.generateString(type, line, source));
+			args.add(Javascript_StringFunction.generateStringForSure(line, source));
 		}
 		return generateInvocation(Javascript_Variable.newVariable(function), args, null, source);
 	}
@@ -187,7 +187,7 @@ public class Javascript_FunctionCall extends PrimaryOperator
 		else
 		{
 			// The first piece is made a string, so that + joins the pieces instead of adding them
-			line = Javascript_StringFunction.generateString(typeOf(types, 0), pieces.get(0), source);
+			line = Javascript_StringFunction.generateStringForSure(pieces.get(0), source);
 			for (int i = 1; i < pieces.size(); i++)
 			{
 				Javascript_Expression piece = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(pieces.get(i), source);
