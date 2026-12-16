@@ -8,6 +8,7 @@ import com.eagle.generate.MultiplicativeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.Haskell.Haskell_Expression;
+import com.eagle.programmar.Haskell.Expressions.Haskell_MultiplicativeExpression;
 import com.eagle.programmar.Haskell.Expressions.Haskell_ParenthesizedExpression;
 import com.eagle.programmar.Haskell.Expressions.Haskell_VariableExpression;
 import com.eagle.programmar.Haskell.Terminals.Haskell_KeywordChoice;
@@ -65,6 +66,13 @@ public class Haskell_ModFunction extends PrimaryOperator
 	{
 		AbstractExpression numerExpr = transformer.transformExpression(generator, numer.wrapExpression());
 		AbstractExpression denomExpr = transformer.transformExpression(generator, denom.wrapExpression());
+		if (MOD.getValue().equals("div"))
+		{
+			AbstractExpression numerAgain = transformer.transformExpression(generator, numer.wrapExpression());
+			AbstractExpression denomAgain = transformer.transformExpression(generator, denom.wrapExpression());
+			return Haskell_MultiplicativeExpression.generateFloorDivide(generator,
+					numerExpr, denomExpr, numerAgain, denomAgain, this);
+		}
 		return generator.newMultiplicativeExpression(numerExpr, MultiplicativeEnum.MODULUS, denomExpr, this);
 	}
 }

@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Haskell.Expressions;
 
+import com.eagle.generate.AdditiveEnum;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.MultiplicativeEnum;
 import com.eagle.interpret.EagleInterpreter;
@@ -12,6 +13,7 @@ import com.eagle.metrics.Operator2Metrics;
 import com.eagle.programmar.Haskell.Haskell_Expression;
 import com.eagle.programmar.Haskell.Terminals.Haskell_KeywordChoice;
 import com.eagle.programmar.Haskell.Terminals.Haskell_PunctuationChoice;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -97,18 +99,43 @@ public class Haskell_MultiplicativeExpression extends PrecedenceOperator
 	{
 		AbstractExpression leftExpr = transformer.transformExpression(generator, left);
 		AbstractExpression rightExpr = transformer.transformExpression(generator, right);
-		switch (operator.toString())
+		switch (operator.getWhich().toString())
 		{
 		case "*":
 			return generator.newMultiplicativeExpression(leftExpr, MultiplicativeEnum.TIMES, rightExpr, this);
 		case "/":
-			return generator.newMultiplicativeExpression(leftExpr, MultiplicativeEnum.DIVIDE_TRUNCATE, rightExpr, this);
+			return generator.newMultiplicativeExpression(leftExpr, MultiplicativeEnum.DIVIDE_NO_TRUNCATE, rightExpr, this);
+		case "`quot`":
+			// Divides toward zero; not // in Python, which rounds down like div
+			AbstractExpression quotient = generator.newMultiplicativeExpression(leftExpr,
+					MultiplicativeEnum.DIVIDE_NO_TRUNCATE, rightExpr, this);
+			return generator.newTruncateExpression(generator.newParenthesizedExpression(quotient, this), this);
+		case "`div`":
+			AbstractExpression leftAgain = transformer.transformExpression(generator, left);
+			AbstractExpression rightAgain = transformer.transformExpression(generator, right);
+			return generateFloorDivide(generator, leftExpr, rightExpr, leftAgain, rightAgain, this);
 		case "`rem`":
 			return generator.newMultiplicativeExpression(leftExpr, MultiplicativeEnum.REMAINDER, rightExpr, this);
 		case "`mod`":
 			return generator.newMultiplicativeExpression(leftExpr, MultiplicativeEnum.MODULUS, rightExpr, this);
 		default:
-			throw new RuntimeException("Unexpected multiplicative operator: " + operator);
+			throw new RuntimeException("Unexpected multiplicative operator: " + operator.getWhich());
 		}
+	}
+
+	// Added on the shane branch, Dec 2026: Haskell's div rounds down, and the generators only
+	// divide toward zero, so a `div` b = (a - a `mod` b) / b, which divides exactly.
+	// The second copies of a and b are needed because a generated expression has one parent.
+	public static AbstractExpression generateFloorDivide(
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			AbstractExpression numer, AbstractExpression denom,
+			AbstractExpression numerAgain, AbstractExpression denomAgain, AbstractToken source)
+	{
+		AbstractExpression modExpr = generator.newMultiplicativeExpression(numerAgain,
+				MultiplicativeEnum.MODULUS, denomAgain, source);
+		AbstractExpression diffExpr = generator.newAdditiveExpression(null, numer,
+				AdditiveEnum.MINUS, modExpr, source);
+		AbstractExpression parens = generator.newParenthesizedExpression(diffExpr, source);
+		return generator.newMultiplicativeExpression(parens, MultiplicativeEnum.DIVIDE_TRUNCATE, denom, source);
 	}
 }
