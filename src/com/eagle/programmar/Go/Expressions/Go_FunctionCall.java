@@ -13,9 +13,13 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.Go.Go_Expression;
 import com.eagle.programmar.Go.Go_Variable;
+import com.eagle.programmar.Go.Functions.Go_Library;
 import com.eagle.programmar.Go.Statements.Go_Function;
 import com.eagle.programmar.Go.Statements.Go_Function.Go_FunctionParameter;
+import com.eagle.programmar.Go.Values.Go_FunctionValue;
+import com.eagle.scope.EagleScope.EagleScopeInterface;
 import com.eagle.tokens.AbstractFunction;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.SeparatedList;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -39,17 +43,60 @@ public class Go_FunctionCall extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		// Changed on the shane branch, Dec 2026: the arguments are evaluated before the call starts and
+		// each parameter is a new variable of the callee, so f(x) never changes a caller's variable of
+		// the same name; library functions (strings.HasPrefix); calls through function values (g.fn(1))
 		String fnName = funcName.vars.first().getValue();
+		boolean simpleName = funcName.vars.getPrimaryCount() == 1
+				&& (funcName.subscript == null || !funcName.subscript.isPresent());
 
-		AbstractFunction fn = interpreter.findFunction(fnName);
-		if (fn == null)
+		ArrayList<EagleValue> args = new ArrayList<EagleValue>();
+		if (arguments != null && arguments.isPresent())
 		{
-			throw new RuntimeException("Unable to find a function named " + fnName);
+			for (int i = 0; i < arguments.getPrimaryCount(); i++)
+			{
+				args.add(interpreter.getEagleValue(arguments.getPrimaryElement(i)));
+			}
 		}
-		Go_Function func = (Go_Function) fn;
+
+		if (funcName.vars.getPrimaryCount() == 2 && Go_Library.isPackage(fnName)
+				&& interpreter.findSymbol(fnName) == null)
+		{
+			String name = funcName.vars.getPrimaryElement(1).getValue();
+			interpreter.pushEagleValue(Go_Library.call(fnName, name, args));
+			return;
+		}
+
+		Go_Function func = null;
+		if (simpleName && interpreter.findSymbol(fnName) == null)
+		{
+			AbstractFunction fn = interpreter.findFunction(fnName);
+			if (fn == null)
+			{
+				throw new RuntimeException("Unable to find a function named " + fnName);
+			}
+			func = (Go_Function) fn;
+		}
+		else
+		{
+			EagleValue value = interpreter.getEagleValue(funcName);
+			if (!(value instanceof Go_FunctionValue))
+			{
+				throw new RuntimeException("Unable to call " + funcName + ", it is not a function: " + value);
+			}
+			func = ((Go_FunctionValue) value).getFunction();
+		}
+
+		call(interpreter, func, args, this);
+	}
+
+	public static void call(EagleInterpreter interpreter, Go_Function func, ArrayList<EagleValue> args,
+			AbstractToken caller)
+	{
+		String fnName = func.id.getValue();
 
 		// Make sure the function args match up
-		int argCount = arguments.getPrimaryCount();
+		int argCount = args.size();
 
 		int paramCount = 0;
 		if (func.funcParamDefs != null && func.funcParamDefs.isPresent())
@@ -63,16 +110,17 @@ public class Go_FunctionCall extends PrimaryOperator
 					"Function " + fnName + " expects #args = " + paramCount + ", but was given " + argCount);
 		}
 
-		interpreter.callingFunction(fnName, func);
+		func.prepareMetrics(interpreter);
+		EagleScopeInterface activation = func.newActivation();
+		interpreter.callingFunction(fnName, activation);
 
 		// Now assign all the parameters
 		ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
 		for (int i = 0; i < argCount; i++)
 		{
-			Go_Expression expr = arguments.getPrimaryElement(i);
 			Go_FunctionParameter param = func.funcParamDefs.getPrimaryElement(i);
-			EagleValue val = interpreter.getEagleValue(expr);
-			interpreter.setSymbol(param, param.var.getValue(), val);
+			EagleValue val = args.get(i);
+			interpreter.defineSymbol(param, param.var.getValue(), val);
 			argTypes.add(val.getType());
 		}
 
@@ -83,11 +131,11 @@ public class Go_FunctionCall extends PrimaryOperator
 		interpreter.tryToInterpret(func.stmt);
 
 		long elapsedTime = System.nanoTime() - startTime;
-		func._callMetrics.addCallFrom(this, elapsedTime);
+		func._callMetrics.addCallFrom(caller, elapsedTime);
 		func._argumentsMetrics.calledWith(argTypes);
 
 		// Now remove all those parameters
-		interpreter.completedFunction(fnName, func);
+		interpreter.completedFunction(fnName, activation);
 	}
 
 	@Override

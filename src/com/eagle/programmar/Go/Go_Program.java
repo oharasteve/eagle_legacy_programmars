@@ -13,6 +13,7 @@ import com.eagle.programmar.Go.Statements.Go_Data;
 import com.eagle.programmar.Go.Statements.Go_Function;
 import com.eagle.programmar.Go.Statements.Go_Import;
 import com.eagle.programmar.Go.Statements.Go_Package;
+import com.eagle.programmar.Go.Statements.Go_VarDeclaration;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenList;
@@ -47,6 +48,7 @@ public class Go_Program extends AbstractLanguage
 		public @CHOICE Go_Package XXpkg;
 		public @CHOICE Go_Import XXimport;
 		public @CHOICE Go_Data XXdata;
+		public @CHOICE Go_VarDeclaration XXvarDeclaration;
 		public @CHOICE Go_Function XXfunction;
 		public @CHOICE Go_Statement XXstmt;
 	}
@@ -66,9 +68,21 @@ public class Go_Program extends AbstractLanguage
 		}
 
 		// Second pass, execute the program
+		// Changed on the shane branch, Dec 2026: as in Go, every package-level declaration is done
+		// before main runs, wherever main is in the file
 		for (Go_Element element : elements._elements)
 		{
-			interpreter.tryToInterpret(element);
+			if (!(element.getWhich() instanceof Go_Function))
+			{
+				interpreter.tryToInterpret(element);
+			}
+		}
+		for (Go_Element element : elements._elements)
+		{
+			if (element.getWhich() instanceof Go_Function)
+			{
+				interpreter.tryToInterpret(element);
+			}
 		}
 	}
 

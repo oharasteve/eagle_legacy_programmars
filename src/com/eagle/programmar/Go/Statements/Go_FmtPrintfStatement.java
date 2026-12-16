@@ -11,6 +11,7 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.programmar.Go.Go_Expression;
+import com.eagle.programmar.Go.Functions.Go_Library;
 import com.eagle.programmar.Go.Terminals.Go_EOLN;
 import com.eagle.programmar.Go.Terminals.Go_Keyword;
 import com.eagle.programmar.Go.Terminals.Go_KeywordChoice;
@@ -56,7 +57,13 @@ public class Go_FmtPrintfStatement extends TokenSequence
 			System.out.print(value);
 			break;
 		case "Println":
-			String line = interpreter.getStrValue(argList.first());
+			// Changed on the shane branch, Dec 2026: every argument, separated by spaces
+			StringBuffer line = new StringBuffer();
+			for (int i = 0; i < argList.getPrimaryCount(); i++)
+			{
+				if (i > 0) line.append(' ');
+				line.append(Go_Library.format(interpreter.getEagleValue(argList.getPrimaryElement(i))));
+			}
 			System.out.println(line);
 			break;
 		default:

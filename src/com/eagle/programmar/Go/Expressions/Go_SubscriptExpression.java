@@ -9,6 +9,8 @@ import com.eagle.generate.SubstringECEnum;
 import com.eagle.generate.SubstringSCEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
+import com.eagle.programmar.Go.Functions.Go_Library;
 import com.eagle.programmar.Go.Go_Expression;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -34,10 +36,19 @@ public class Go_SubscriptExpression extends PrecedenceOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		String val = interpreter.getStrValue(expr);
-		int sc = interpreter.getIntValue(subscr1);
-		int ec = interpreter.getIntValue(subscr2);
-		interpreter.pushStr(val.substring(sc, ec));
+		// Changed on the shane branch, Dec 2026: either bound of a slice may be left out, slices
+		// of slices, and a plain index (f()[i]); strings count bytes
+		EagleValue val = interpreter.getEagleValue(expr);
+		Integer sc = null;
+		if (subscr1 != null && subscr1.isPresent()) sc = interpreter.getIntValue(subscr1);
+		if (colon == null || !colon.isPresent())
+		{
+			interpreter.pushEagleValue(Go_Library.index(val, sc));
+			return;
+		}
+		Integer ec = null;
+		if (subscr2 != null && subscr2.isPresent()) ec = interpreter.getIntValue(subscr2);
+		interpreter.pushEagleValue(Go_Library.slice(val, sc, ec));
 	}
 
 	@Override

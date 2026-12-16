@@ -6,6 +6,7 @@ package com.eagle.programmar.Go.Functions;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.Go.Go_Expression;
 import com.eagle.programmar.Go.Terminals.Go_Keyword;
 import com.eagle.tokens.PrimaryOperator;
@@ -29,8 +30,9 @@ public class Go_LenFunction extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		String str = interpreter.getStrValue(expr);
-		interpreter.pushInt(str.length());
+		// Changed on the shane branch, Dec 2026: the length of a slice too; a string's length is in bytes
+		EagleValue value = interpreter.getEagleValue(expr);
+		interpreter.pushInt(Go_Library.length(value));
 	}
 
 	@Override

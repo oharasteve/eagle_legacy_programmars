@@ -81,10 +81,25 @@ public class Go_Function extends TokenSequence
 		return _scope;
 	}
 
-	@Override
-	public void interpret(EagleInterpreter interpreter)
+	// Added on the shane branch, Dec 2026: every call gets a scope of its own, so a recursive call
+	// has its own parameters and locals
+	public EagleScopeInterface newActivation()
 	{
-		// Don't run it here. Wait until it is called.
+		final EagleScope activation = new EagleScope(this, Go_Syntax.IS_CASE_SENSITIVE);
+		return new EagleScopeInterface()
+		{
+			@Override
+			public EagleScope getScope()
+			{
+				return activation;
+			}
+		};
+	}
+
+	// Changed on the shane branch, Dec 2026: also from a call, since a function may be called
+	// before the program reaches its declaration (main first, helpers after)
+	public void prepareMetrics(EagleInterpreter interpreter)
+	{
 		if (_callMetrics == null)
 		{
 			_callMetrics = new CallMetrics(interpreter._metrics, id.getValue(), id);
@@ -97,6 +112,13 @@ public class Go_Function extends TokenSequence
 		{
 			_returnMetrics = new ReturnMetrics(interpreter._metrics, id.getValue(), id);
 		}
+	}
+
+	@Override
+	public void interpret(EagleInterpreter interpreter)
+	{
+		// Don't run it here. Wait until it is called.
+		prepareMetrics(interpreter);
 
 		// Unless the name is 'main'
 		if (id.getValue().equals("main"))

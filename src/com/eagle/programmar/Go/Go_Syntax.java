@@ -21,8 +21,9 @@ public class Go_Syntax extends EagleSyntax
 		_extraCharacters = "";
 		_autoAdvance = false;
 		_punctuationExceptions = new String[] {
-				":=", "==", "!=", "<=", ">=", "++", "--", "+=", "-=", "*=", "/-", "!~"
+				":=", "==", "!=", "<=", ">=", "++", "--", "+=", "-=", "*=", "/=", "%=", "!~"
 		};
+		// Changed on the shane branch, Dec 2026: "/-" was "/=" mistyped, so 7/-2 did not parse; "%=" added
 
 		addReservedWords(Go_Reserved_Words.RESERVED_WORDS);
 	}
