@@ -69,6 +69,13 @@ public class Rust_PrintlnFunction extends PrimaryOperator
 		return generator.newPrintFunction1(value, TypeEnum.STRING, true, false, this);
 	}
 
+	// A literal with { or } in it cannot be the format string itself
+	private static boolean hasBraces(Rust_Literal lit)
+	{
+		String value = lit.getValue();
+		return value.indexOf('{') >= 0 || value.indexOf('}') >= 0;
+	}
+
 	public static Rust_Expression generatePrintFunc1(Rust_Expression line, TypeEnum type,
 			boolean newLine, boolean toErr, AbstractToken source)
 	{
@@ -82,7 +89,7 @@ public class Rust_PrintlnFunction extends PrimaryOperator
 		if (line != null)
 		{
 			AbstractToken which = line.getWhich();
-			if (which instanceof Rust_Literal)
+			if (which instanceof Rust_Literal && !hasBraces((Rust_Literal) which))
 			{
 				print.argList.addPrimaryElement(line);
 			}
