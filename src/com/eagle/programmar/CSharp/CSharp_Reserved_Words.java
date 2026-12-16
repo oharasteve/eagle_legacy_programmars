@@ -78,7 +78,7 @@ public class CSharp_Reserved_Words
 			"true",
 			"try",
 			"typeof",
-			"unit",
+			"uint", // Changed on the shane branch, Dec 2026: was "unit", so a variable named unit did not parse
 			"ulong",
 			// "unchecked",
 			"unsafe",
