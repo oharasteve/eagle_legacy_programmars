@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.CSharp.Functions;
 
+import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.CSharp.CSharp_Expression;
@@ -11,9 +12,16 @@ import com.eagle.programmar.CSharp.Terminals.CSharp_Keyword;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenChooser;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationPeriod;
+import com.eagle.transform.EagleTransformableExpression;
+import com.eagle.transform.EagleTransformer;
 
-public class CSharp_StringFunction extends PrimaryOperator implements EagleRunnable
+public class CSharp_StringFunction extends PrimaryOperator
+		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) CSharp_Keyword STRING = new CSharp_Keyword("string");
 	public @S(20) @NOSPACE PunctuationPeriod dot;
@@ -29,6 +37,19 @@ public class CSharp_StringFunction extends PrimaryOperator implements EagleRunna
 	public void interpret(EagleInterpreter interpreter)
 	{
 		interpreter.tryToInterpret(choice);
+	}
+
+	// Added on the shane branch, Dec 2026: string.Something(...) is whatever the choice transforms to
+	@Override
+	public AbstractExpression transformExpression(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		AbstractToken which = choice.getWhich();
+		if (!(which instanceof EagleTransformableExpression))
+		{
+			throw new RuntimeException("Please make '" + which + "' transformable");
+		}
+		return ((EagleTransformableExpression) which).transformExpression(transformer, generator);
 	}
 
 	public static CSharp_Expression wrapStringFunction(AbstractToken choice, AbstractToken source)

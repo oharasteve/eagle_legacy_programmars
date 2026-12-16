@@ -27,6 +27,12 @@ public class CSharp_StringComparison
 		return name != null && name.endsWith("IgnoreCase");
 	}
 
+	// Ordinal, OrdinalIgnoreCase, CurrentCulture, ...
+	public static String comparisonName(CSharp_Expression expr)
+	{
+		return lastName(expr);
+	}
+
 	// The last identifier of a.b.c
 	private static String lastName(CSharp_Expression expr)
 	{

@@ -3,13 +3,19 @@
 
 package com.eagle.programmar.CSharp.Terminals;
 
+import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.parsers.EagleFileReader;
 import com.eagle.parsers.EagleLineReader;
 import com.eagle.programmar.CSharp.CSharp_Expression;
 import com.eagle.programmar.CSharp.CSharp_Generator;
 import com.eagle.tokens.AbstractToken;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.terminals.TerminalLiteralToken;
+import com.eagle.transform.EagleTransformer;
 
 public class CSharp_Literal extends TerminalLiteralToken
 {
@@ -127,9 +133,26 @@ public class CSharp_Literal extends TerminalLiteralToken
 
 		if (_pieces == null)
 		{
-			_pieces = new CSharp_LiteralExpression(body);
+			_pieces = new CSharp_LiteralExpression(body, this);
 		}
 		interpreter.pushStr(_pieces.evaluate(interpreter));
+	}
+
+	// Added on the shane branch, Dec 2026: $"a {x} b" is the concatenation of its pieces;
+	// other literals transform as before
+	@Override
+	public AbstractExpression transformExpression(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		if (!_interpolated)
+		{
+			return super.transformExpression(transformer, generator);
+		}
+		if (_pieces == null)
+		{
+			throw new RuntimeException("Need to implement: an interpolated string that never ran: " + this);
+		}
+		return _pieces.transform(transformer, generator, this);
 	}
 
 	public static CSharp_Literal generateLiteral(String value, AbstractToken source)

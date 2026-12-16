@@ -5,6 +5,7 @@ package com.eagle.programmar.CSharp.Statements;
 
 import java.util.ArrayList;
 
+import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult;
 import com.eagle.math.EagleArray;
@@ -20,19 +21,25 @@ import com.eagle.programmar.CSharp.Symbols.CSharp_Variable_Definition;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Comment;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Keyword;
 import com.eagle.programmar.CSharp.Values.CSharp_TupleValue;
+import com.eagle.programmar.Generate.ModernGenerator;
 import com.eagle.scope.EagleScope;
 import com.eagle.scope.EagleScope.EagleScopeInterface;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.SeparatedList;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
+import com.eagle.transform.EagleTransformableStatement;
+import com.eagle.transform.EagleTransformer;
 
 public class CSharp_ForEachStatement extends TokenSequence
-		implements EagleRunnableWithResult, AbstractStatement, EagleScopeInterface
+		implements EagleRunnableWithResult, AbstractStatement, EagleScopeInterface, EagleTransformableStatement
 {
 	public @S(10) @NEWLINE @DOC("statements/iteration-statements") CSharp_Keyword FOREACH = new CSharp_Keyword(
 			"foreach");
@@ -163,5 +170,29 @@ public class CSharp_ForEachStatement extends TokenSequence
 			CSharp_Variable_Definition var = parts.elements.getPrimaryElement(i).getDefinition();
 			interpreter.defineSymbol(var, var.getValue(), tuple.getElement(i));
 		}
+	}
+
+	@Override
+	public AbstractStatement transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		ArrayList<String> names = new ArrayList<String>();
+		AbstractToken which = forVars.getWhich();
+		if (which instanceof CSharp_ForEachDeconstruction)
+		{
+			SeparatedList<CSharp_ForEachElement, PunctuationComma> elements = ((CSharp_ForEachDeconstruction) which).elements;
+			for (int i = 0; i < elements.getPrimaryCount(); i++)
+			{
+				names.add(elements.getPrimaryElement(i).getDefinition().getValue());
+			}
+		}
+		else
+		{
+			names.add(((CSharp_ForEachTypedVariable) which).forVar.getValue());
+		}
+
+		AbstractExpression newCollection = transformer.transformExpression(generator, collection);
+		ArrayList<AbstractStatement> body = transformer.transformStatement(generator, action);
+		return ModernGenerator.of(generator, "foreach").newForEachStatement(names, newCollection, body, this);
 	}
 }

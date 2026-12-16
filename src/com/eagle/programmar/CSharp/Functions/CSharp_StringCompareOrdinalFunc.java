@@ -4,17 +4,26 @@
 
 package com.eagle.programmar.CSharp.Functions;
 
+import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.CSharp.CSharp_Expression;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Keyword;
+import com.eagle.programmar.Generate.ModernGenerator;
 import com.eagle.tokens.SeparatedList;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
+import com.eagle.transform.EagleTransformableExpression;
+import com.eagle.transform.EagleTransformer;
 
-public class CSharp_StringCompareOrdinalFunc extends TokenSequence implements EagleRunnable
+public class CSharp_StringCompareOrdinalFunc extends TokenSequence
+		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) CSharp_Keyword COMPAREORDINAL = new CSharp_Keyword("CompareOrdinal");
 	public @S(20) @NOSPACE PunctuationLeftParen leftParen;
@@ -53,5 +62,24 @@ public class CSharp_StringCompareOrdinalFunc extends TokenSequence implements Ea
 		String pieceA = strA.substring(indexA, indexA + lengthA);
 		String pieceB = strB.substring(indexB, indexB + lengthB);
 		interpreter.pushInt(pieceA.compareTo(pieceB));
+	}
+
+	// The five-argument form; the two-argument one is the same with index 0 and the longer length
+	@Override
+	public AbstractExpression transformExpression(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		if (args.getPrimaryCount() != 5)
+		{
+			throw new RuntimeException("Need to implement: string.CompareOrdinal with " + args.getPrimaryCount()
+					+ " arguments");
+		}
+		AbstractExpression strA = transformer.transformExpression(generator, args.getPrimaryElement(0));
+		AbstractExpression indexA = transformer.transformExpression(generator, args.getPrimaryElement(1));
+		AbstractExpression strB = transformer.transformExpression(generator, args.getPrimaryElement(2));
+		AbstractExpression indexB = transformer.transformExpression(generator, args.getPrimaryElement(3));
+		AbstractExpression length = transformer.transformExpression(generator, args.getPrimaryElement(4));
+		return ModernGenerator.of(generator, "string.CompareOrdinal").newCompareOrdinal(strA, indexA, strB, indexB,
+				length, this);
 	}
 }

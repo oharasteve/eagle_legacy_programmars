@@ -89,6 +89,8 @@ public class CSharp_ClassCreationWithInitializers extends PrimaryOperator
 		{
 			for (CSharp_MoreArguments more : valueList.moreArgs._elements)
 			{
+				// Changed on the shane branch, Dec 2026: { a, b, } ends with a comma and no argument
+				if (more.arg == null || !more.arg.isPresent()) continue;
 				CSharp_Expression expr2 = more.arg.getExpression();
 				exprs.add(transformer.transformExpression(generator, expr2));
 			}

@@ -3,13 +3,17 @@
 
 package com.eagle.programmar.CSharp;
 
+import java.util.ArrayList;
+
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.TypeEnum;
+import com.eagle.programmar.CSharp.CSharp_Type.CSharp_TypeName.CSharp_TupleType;
 import com.eagle.programmar.CSharp.Symbols.CSharp_Identifier_Reference;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Identifier;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Keyword;
 import com.eagle.programmar.CSharp.Terminals.CSharp_KeywordChoice;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Punctuation;
+import com.eagle.programmar.Generate.ModernGenerator;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.SeparatedList;
 import com.eagle.tokens.TokenChooser;
@@ -198,8 +202,26 @@ public class CSharp_Type extends TokenSequence implements AbstractType
 
 	public static AbstractType findType(EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator, CSharp_Type type)
 	{
+		// Added on the shane branch, Dec 2026: tuples, arrays of tuples and Func<...>
+		AbstractToken name = type.typeName.getWhich();
+		boolean isArray = type.arrayTypes != null && type.arrayTypes.size() > 0;
+		if (name instanceof CSharp_TupleType)
+		{
+			AbstractType tuple = findTupleType(generator, (CSharp_TupleType) name);
+			if (!isArray) return tuple;
+			if (type.arrayTypes.size() > 1)
+			{
+				throw new RuntimeException("Need to implement: an array of arrays of tuples");
+			}
+			return ModernGenerator.of(generator, "an array of tuples").newArrayType(tuple, type);
+		}
+		if (name instanceof CSharp_IdList && !isArray)
+		{
+			return findNamedType(generator, type, (CSharp_IdList) name);
+		}
+
 		TypeEnum newType;
-		if (type.arrayTypes != null && type.arrayTypes.size() > 0)
+		if (isArray)
 		{
 			newType = TypeEnum.ARRAY;
 		}
@@ -227,5 +249,62 @@ public class CSharp_Type extends TokenSequence implements AbstractType
 		}
 
 		return generator.transformType(newType, null, null);
+	}
+
+	// Added on the shane branch, Dec 2026: (string[] Table, int Scale), the names dropped
+	private static AbstractType findTupleType(
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			CSharp_TupleType tuple)
+	{
+		ArrayList<AbstractType> elements = new ArrayList<AbstractType>();
+		elements.add(findType(generator, tuple.first.elementType));
+		for (CSharp_MoreTupleTypeElements more : tuple.more._elements)
+		{
+			elements.add(findType(generator, more.element.elementType));
+		}
+		return ModernGenerator.of(generator, "a tuple type").newTupleType(elements, tuple);
+	}
+
+	// Added on the shane branch, Dec 2026: Func<int, string> is a function from int to string,
+	// Action<int> one with no result. A named method fits it; a closure that captures does not.
+	private static AbstractType findNamedType(
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			CSharp_Type type, CSharp_IdList ids)
+	{
+		String typeName = ids.typeName.getValue();
+		boolean simple = (ids.moreIds == null || ids.moreIds.size() == 0)
+				&& (ids.namespaceId == null || !ids.namespaceId.isPresent());
+		if (simple && (typeName.equals("Func") || typeName.equals("Action")))
+		{
+			ArrayList<AbstractType> params = new ArrayList<AbstractType>();
+			if (type.genericType != null && type.genericType.isPresent() && type.genericType.subType != null
+					&& type.genericType.subType.isPresent())
+			{
+				for (int i = 0; i < type.genericType.subType.getPrimaryCount(); i++)
+				{
+					params.add(findType(generator, type.genericType.subType.getPrimaryElement(i)));
+				}
+			}
+			AbstractType returns = null;
+			if (typeName.equals("Func"))
+			{
+				if (params.isEmpty())
+				{
+					throw new RuntimeException("Func needs a result type");
+				}
+				returns = params.remove(params.size() - 1);
+			}
+			return ModernGenerator.of(generator, typeName).newFunctionPointerType(params, returns, type);
+		}
+		throw new RuntimeException("Need to implement: the type " + typeName + (simple ? "" : "..."));
+	}
+
+	// Added on the shane branch, Dec 2026: var x = ... has its type from the value
+	public boolean isVar()
+	{
+		if (!(typeName.getWhich() instanceof CSharp_IdList)) return false;
+		if (arrayTypes != null && arrayTypes.size() > 0) return false;
+		CSharp_IdList ids = (CSharp_IdList) typeName.getWhich();
+		return ids.typeName.getValue().equals("var") && (ids.moreIds == null || ids.moreIds.size() == 0);
 	}
 }

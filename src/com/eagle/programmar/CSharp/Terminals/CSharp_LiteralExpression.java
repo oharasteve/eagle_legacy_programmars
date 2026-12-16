@@ -11,10 +11,18 @@ import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Locale;
 
+import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.math.EagleValue;
+import com.eagle.parsers.EagleFileReader;
 import com.eagle.programmar.CSharp.CSharp_Expression;
 import com.eagle.programmar.CSharp.Values.CSharp_ValueText;
+import com.eagle.tokens.AbstractToken;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformer;
 
 public class CSharp_LiteralExpression
 {
@@ -22,16 +30,19 @@ public class CSharp_LiteralExpression
 	{
 		String text;		// Plain text, or else
 		String exprText;	// the expression,
+		int exprStart;		// where it starts in the body,
 		CSharp_Expression expr;
 		int alignment;		// its alignment (negative is left aligned)
 		String format;		// and its format, or null
 	}
 
 	private ArrayList<Piece> _pieces = new ArrayList<Piece>();
+	private AbstractToken _literal;	// The $"..." it came from, for where its expressions are
 
 	// body is the text between the quotes, escapes still in it
-	public CSharp_LiteralExpression(String body)
+	public CSharp_LiteralExpression(String body, AbstractToken literal)
 	{
+		_literal = literal;
 		StringBuffer text = new StringBuffer();
 		int sc = 0;
 		int nc = body.length();
@@ -126,6 +137,7 @@ public class CSharp_LiteralExpression
 		int exprEnd = comma >= 0 ? comma : (colon >= 0 ? colon : sc);
 		Piece piece = new Piece();
 		piece.exprText = body.substring(start, exprEnd).trim();
+		piece.exprStart = start + body.substring(start, exprEnd).indexOf(piece.exprText);
 		if (comma >= 0)
 		{
 			String align = body.substring(comma + 1, colon >= 0 ? colon : sc).trim();
@@ -167,16 +179,71 @@ public class CSharp_LiteralExpression
 
 			if (piece.expr == null)
 			{
-				piece.expr = new CSharp_Expression();
-				if (!interpreter._parser.parseLine(piece.exprText, interpreter._lang, piece.expr))
-				{
-					throw new RuntimeException("Unable to parse expression " + piece.exprText);
-				}
+				piece.expr = parseExpression(interpreter, piece);
 			}
 			EagleValue value = interpreter.getEagleValue(piece.expr);
 			sb.append(align(format(value, piece.format), piece.alignment));
 		}
 		return sb.toString();
+	}
+
+	// The pieces as one concatenation; alignment and formats are not done yet
+	public AbstractExpression transform(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			AbstractToken source)
+	{
+		ArrayList<AbstractExpression> exprs = new ArrayList<AbstractExpression>();
+		for (Piece piece : _pieces)
+		{
+			if (piece.text != null)
+			{
+				exprs.add(generator.newLiteralExpression(piece.text, source));
+				continue;
+			}
+			if (piece.alignment != 0 || piece.format != null)
+			{
+				throw new RuntimeException("Need to implement: alignment or format in {" + piece.exprText + "}");
+			}
+			if (piece.expr == null)
+			{
+				throw new RuntimeException("Need to implement: {" + piece.exprText + "}, which never ran");
+			}
+			exprs.add(transformer.transformExpression(generator, piece.expr));
+		}
+		if (exprs.isEmpty())
+		{
+			return generator.newLiteralExpression("", source);
+		}
+		return generator.newConcatExpression(exprs, source);
+	}
+
+	// The expression is parsed where it is in the file, so its tokens have their own file, line and
+	// column, as the metrics need (a call from an expression is recorded by where it is)
+	private CSharp_Expression parseExpression(EagleInterpreter interpreter, Piece piece)
+	{
+		EagleFileReader lines = new EagleFileReader();
+		lines.setFileName(_literal.getFileName());
+		for (int i = 0; i < _literal.getStartLine(); i++)
+		{
+			lines.add("");
+		}
+		// $" is two characters before the body
+		int column = _literal.getStartChar() + 2 + piece.exprStart;
+		StringBuffer line = new StringBuffer();
+		for (int i = 0; i < column; i++)
+		{
+			line.append(' ');
+		}
+		line.append(piece.exprText);
+		lines.add(line.toString());
+
+		CSharp_Expression expr = new CSharp_Expression();
+		expr.setSyntax(interpreter._lang.getSyntax());
+		if (!interpreter._parser.parseLines(lines, interpreter._lang, expr))
+		{
+			throw new RuntimeException("Unable to parse expression " + piece.exprText);
+		}
+		return expr;
 	}
 
 	private static String align(String str, int alignment)

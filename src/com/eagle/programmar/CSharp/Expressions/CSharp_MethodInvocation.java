@@ -159,7 +159,8 @@ public class CSharp_MethodInvocation extends PrimaryOperator
 			String name = id.getValue();
 			ArrayList<AbstractExpression> args = new ArrayList<AbstractExpression>();
 			ArrayList<TypeEnum> types = transformer.findArgumentsMetricForFunction(name);
-			if (this.argList != null && this.argList.isPresent())
+			// Changed on the shane branch, Dec 2026: f() has an argument list with no argument in it
+			if (this.argList != null && this.argList.isPresent() && argList.arg != null && argList.arg.isPresent())
 			{
 				CSharp_Expression expr1 = argList.arg.getExpression();
 				args.add(transformer.transformExpression(generator, expr1));

@@ -115,6 +115,7 @@ public class CSharp_Method extends TokenSequence
 			public @S(10) CSharp_Punctuation equalsGreater = new CSharp_Punctuation("=>");
 			public @S(20) @OPT CSharp_Keyword REF = new CSharp_Keyword("ref");
 			public @S(30) CSharp_Expression returnValue;
+			public @S(40) @OPT @NOSPACE PunctuationSemicolon semicolon; // Added on the shane branch, Dec 2026
 		}
 	}
 
@@ -212,6 +213,25 @@ public class CSharp_Method extends TokenSequence
 				AbstractType paramType = CSharp_Type.findType(generator, param.cstype);
 				generator.addMethodParameter(paramType, param.id.getValue());
 			}
+		}
+
+		if (body.getWhich() instanceof CSharp_MethodLambda)
+		{
+			// Added on the shane branch, Dec 2026: => expr is the body { return expr; }
+			CSharp_MethodLambda lambda = (CSharp_MethodLambda) body.getWhich();
+			AbstractExpression expr = transformer.transformExpression(generator, lambda.returnValue);
+			ArrayList<AbstractStatement> lambdaStmts = new ArrayList<AbstractStatement>();
+			if (returnsVoid())
+			{
+				lambdaStmts.add(generator.newExpressionStatement(expr, lambda));
+			}
+			else
+			{
+				lambdaStmts.add(generator.newReturnStatement(expr, lambda));
+			}
+			generator.addStatement(generator.newBlockStatement(lambdaStmts, lambda), lambda);
+			generator.doneMethod();
+			return;
 		}
 
 		if (!(body.getWhich() instanceof CSharp_MethodImplementation))
