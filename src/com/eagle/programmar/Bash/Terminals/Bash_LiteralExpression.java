@@ -25,7 +25,7 @@ public class Bash_LiteralExpression extends TerminalLiteralExpression
 	{
 		if (fmt.startsWith("'"))
 		{
-			return fmt.substring(1, fmt.length() - 2);
+			return fmt.substring(1, fmt.length() - 1);
 		}
 		if (fmt.indexOf('$') < 0)
 		{
@@ -36,22 +36,15 @@ public class Bash_LiteralExpression extends TerminalLiteralExpression
 		return evaluateLiteral(interpreter, metrics, Bash_Expression.class, pieces);
 	}
 	
-	public static AbstractExpression UNUSED_UNTESTED_transform(EagleTransformer transformer,
+	public static AbstractExpression transform(EagleTransformer transformer,
 		EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
 		Bash_Literal lit, ArrayList<TypeEnum> metrics, AbstractToken source)
 	{
 		String fmt = lit.getValue();
-		if (fmt.startsWith("'"))
+		if (fmt.startsWith("'") || fmt.indexOf('$') < 0)
 		{
-			return generator.newLiteralExpression(fmt.substring(1, fmt.length() - 1), source);
-		}
-		if (fmt.indexOf('$') < 0)
-		{
-			return generator.newLiteralExpression(fmt, source);
-		}
-		if (fmt.startsWith("\""))
-		{
-			fmt = fmt.substring(1, fmt.length() - 1);
+			// No variables inside single quotes
+			return generator.newLiteralExpression(lit.removeQuotes(), source);
 		}
 
 		ArrayList<LiteralPiece> pieces = parseBashDollar(fmt, '\\', '$', '{', '}');

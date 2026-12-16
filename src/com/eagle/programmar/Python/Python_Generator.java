@@ -708,6 +708,14 @@ public class Python_Generator
 	}
 
 	@Override
+	public Python_Expression newIntegerFunction(Python_Expression expr, AbstractToken source)
+	{
+		ArrayList<Python_Expression> args = new ArrayList<Python_Expression>();
+		args.add(expr);
+		return newMethodInvocation(newVariable("int"), args, null, source);
+	}
+
+	@Override
 	public Python_Expression newSubstringFunction(Python_Expression expr, Python_Expression sc,
 			SubstringSCEnum whichSC, SubstringECEnum whichEC, Python_Expression ecOrnc,
 			boolean ncMightBeTooBig, AbstractToken source)

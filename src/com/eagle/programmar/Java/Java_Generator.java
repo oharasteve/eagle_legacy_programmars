@@ -717,6 +717,14 @@ public class Java_Generator
 	}
 
 	@Override
+	public Java_Expression newIntegerFunction(Java_Expression expr, AbstractToken source)
+	{
+		ArrayList<Java_Expression> args = new ArrayList<Java_Expression>();
+		args.add(expr);
+		return newMethodInvocation(newVariable("Integer.parseInt"), args, null, source);
+	}
+
+	@Override
 	public Java_Expression newSubstringFunction(Java_Expression expr, Java_Expression sc,
 			SubstringSCEnum whichSC, SubstringECEnum whichEC, Java_Expression ecOrnc,
 			boolean ncMightBeTooBig, AbstractToken source)

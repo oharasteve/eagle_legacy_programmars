@@ -707,6 +707,14 @@ public class CSharp_Generator extends EagleGenerator<CSharp_Statement, CSharp_Ex
 	}
 
 	@Override
+	public CSharp_Expression newIntegerFunction(CSharp_Expression expr, AbstractToken source)
+	{
+		ArrayList<CSharp_Expression> args = new ArrayList<CSharp_Expression>();
+		args.add(expr);
+		return newMethodInvocation(newVariable("int.Parse"), args, null, source);
+	}
+
+	@Override
 	public CSharp_Expression newSubstringFunction(CSharp_Expression expr,
 			CSharp_Expression sc, SubstringSCEnum whichSC, SubstringECEnum whichEC,
 			CSharp_Expression ecOrnc, boolean ncMightBeTooBig, AbstractToken source)

@@ -32,6 +32,7 @@ public class Rust_ConstStatement extends TokenSequence
 {
 	public @S(10) @OPT @NEWLINE Rust_Keyword PUB = new Rust_Keyword("pub");
 	public @S(20) @DOC("items/static-items.html") Rust_KeywordChoice STATIC = new Rust_KeywordChoice("const", "static");
+	public @S(25) @OPT Rust_Keyword MUT = new Rust_Keyword("mut");
 	public @S(30) Rust_Variable var;
 	public @S(40) PunctuationColon colon = new PunctuationColon();
 	public @S(50) Rust_Type type;
@@ -122,6 +123,15 @@ public class Rust_ConstStatement extends TokenSequence
 		}
 
 		data.setTransformationSource(source);
+		return data;
+	}
+
+	// A static variable that the functions share, such as Bash's exit status
+	public static Rust_ConstStatement newStaticMutDeclaration(String name, Rust_Type type,
+			Rust_Expression initial, AbstractToken source)
+	{
+		Rust_ConstStatement data = newConstDeclaration(StaticEnum.STATIC, name, null, type, initial, source);
+		data.MUT.setPresent(true);
 		return data;
 	}
 }

@@ -3,6 +3,9 @@
 
 package com.eagle.programmar.Bash;
 
+import java.util.ArrayList;
+
+import com.eagle.generate.EagleGenerator;
 import com.eagle.programmar.Bash.Commands.Bash_Assignment;
 import com.eagle.programmar.Bash.Commands.Bash_AwkCommand;
 import com.eagle.programmar.Bash.Commands.Bash_BashProgram;
@@ -44,12 +47,35 @@ import com.eagle.programmar.Bash.Commands.Bash_WhileStatement;
 import com.eagle.programmar.Bash.Commands.Bash_ZipCommand;
 import com.eagle.programmar.Bash.Terminals.Bash_Comment;
 import com.eagle.tokens.TokenChooser;
+import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformer;
 
 public class Bash_Element extends TokenSequence
 {
 	public @S(10) Bash_Statement element;
 	public @S(20) @OPT Bash_EndOfLine eoln;
+
+	// The body of an if, while, for or function
+	public static ArrayList<AbstractStatement> transformStatements(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			TokenList<Bash_Element> elements)
+	{
+		ArrayList<AbstractStatement> result = new ArrayList<AbstractStatement>();
+		for (Bash_Element elt : elements._elements)
+		{
+			ArrayList<AbstractStatement> stmts = transformer.transformStatement(generator, elt.element.getWhich());
+			if (stmts != null)
+			{
+				result.addAll(stmts);
+			}
+		}
+		return result;
+	}
 
 	public static class Bash_Statement extends TokenChooser
 	{

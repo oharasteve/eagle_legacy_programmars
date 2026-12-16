@@ -129,8 +129,17 @@ public class Python_Literal extends TerminalLiteralToken
 				Python_Literals lits = (Python_Literals) which1;
 				for (Python_Literal lit : lits.literals._elements)
 				{
-					// A quote inside would end the f'...' string
-					sb.append(lit.removeQuotes().replaceAll("(?<!\\\\)'", "\\\\'"));
+					String text = lit.getValue();
+					if (text.startsWith("f'") && text.endsWith("'"))
+					{
+						// Already an f-string, so splice it in
+						sb.append(text.substring(2, text.length() - 1));
+					}
+					else
+					{
+						// A quote inside would end the f'...' string
+						sb.append(lit.removeQuotes().replaceAll("(?<!\\\\)'", "\\\\'"));
+					}
 				}
 			}
 			else
