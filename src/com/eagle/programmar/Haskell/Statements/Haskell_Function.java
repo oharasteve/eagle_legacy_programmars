@@ -60,6 +60,21 @@ public class Haskell_Function extends TokenSequence
 			public @S(10) Haskell_Punctuation arrow = new Haskell_Punctuation("->");
 			public @S(20) Haskell_Type type;
 		}
+
+		// Added on the shane branch, Dec 2026: the declared types, for the transformers
+		// f :: Int -> String -> Bool has parameter types Int and String, and returns Bool
+		public Haskell_Type getParameterType(int i)
+		{
+			if (i == 0) return type;
+			if (types != null && i <= types.size()) return types._elements.get(i - 1).type;
+			return null;
+		}
+
+		public Haskell_Type getReturnType()
+		{
+			if (types == null || types.size() == 0) return type;
+			return types._elements.get(types.size() - 1).type;
+		}
 	}
 
 	public static class Haskell_FunctionDefinition extends TokenSequence
@@ -192,6 +207,10 @@ public class Haskell_Function extends TokenSequence
 	{
 		Haskell_Function_Definition id = definition.def;
 		TypeEnum metricRetType = transformer.findReturnMetric(id);
+		if (metricRetType == null)
+		{
+			metricRetType = prototype.getReturnType().getTypeEnum();
+		}
 		AbstractType newReturnType = generator.transformType(metricRetType, null, id);
 
 		String fnName = id.getValue();
@@ -217,6 +236,11 @@ public class Haskell_Function extends TokenSequence
 				{
 					TypeEnum metricArg = argTypes.get(i);
 					paramType = generator.transformType(metricArg, null, paramDef);
+				}
+				else if (prototype.getParameterType(i) != null)
+				{
+					TypeEnum declaredArg = prototype.getParameterType(i).getTypeEnum();
+					paramType = generator.transformType(declaredArg, null, paramDef);
 				}
 
 				// System.err.println("****** paramType = " + paramType + " value = " +

@@ -4,9 +4,12 @@
 package com.eagle.programmar.Haskell.Functions;
 
 import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
+import com.eagle.metrics.Operator1Metrics;
+import com.eagle.metrics.Operator1Metrics.Oper1Types;
 import com.eagle.programmar.Haskell.Haskell_Expression;
 import com.eagle.programmar.Haskell.Terminals.Haskell_Keyword;
 import com.eagle.tokens.PrimaryOperator;
@@ -23,10 +26,18 @@ public class Haskell_ShowFunction extends PrimaryOperator
 	public @S(10) Haskell_Keyword SHOW = new Haskell_Keyword("show");
 	public @S(20) Haskell_Expression expr;
 
+	private @SKIP Operator1Metrics _metrics = null;
+
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
 		EagleValue value = interpreter.getEagleValue(expr);
+
+		if (_metrics == null)
+		{
+			_metrics = new Operator1Metrics(interpreter._metrics, SHOW, SHOW.getValue());
+		}
+		_metrics.operated(value.getType());
 		interpreter.pushStr(value.toString());
 	}
 
@@ -35,6 +46,12 @@ public class Haskell_ShowFunction extends PrimaryOperator
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
 		AbstractExpression theExpr = transformer.transformExpression(generator, expr);
-		return generator.newStringFunction(null, theExpr, this);
+		Oper1Types types = transformer.findOperator1Metric(SHOW);
+		TypeEnum type = null;
+		if (types != null)
+		{
+			type = types._type1;
+		}
+		return generator.newStringFunction(type, theExpr, this);
 	}
 }
