@@ -8,6 +8,7 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.Terminals.AWK_Keyword;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -29,8 +30,11 @@ public class AWK_IntFunction extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		double intArg = interpreter.getDoubleValue(expr);
-		interpreter.pushInt((int) intArg);
+		// Truncates toward zero; a string gives its leading number
+		double intArg = AWK_Value.toNumber(interpreter.getEagleValue(expr));
+		double truncated = (intArg < 0) ? Math.ceil(intArg) : Math.floor(intArg);
+		if (Double.isNaN(intArg) || Double.isInfinite(intArg)) truncated = intArg;
+		interpreter.pushEagleValue(AWK_Value.number(truncated));
 	}
 
 	@Override

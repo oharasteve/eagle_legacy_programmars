@@ -14,6 +14,7 @@ import com.eagle.programmar.AWK.AWK_Action;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.AWK_Statements.AWK_Statement;
 import com.eagle.programmar.AWK.Terminals.AWK_Keyword;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -54,7 +55,7 @@ public class AWK_WhileStatement extends TokenSequence
 		Eagle_Statement_Result result = Eagle_Statement_Result.NORMAL;
 		while (true)
 		{
-			boolean keepGoing = interpreter.getBoolValue(condition);
+			boolean keepGoing = AWK_Value.getBool(interpreter, condition);
 			if (!keepGoing) break;
 
 			metric.iterate();

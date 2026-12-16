@@ -24,6 +24,7 @@ import com.eagle.programmar.AWK.Expressions.AWK_RelationalExpression;
 import com.eagle.programmar.AWK.Terminals.AWK_EndOfLine;
 import com.eagle.programmar.AWK.Terminals.AWK_Keyword;
 import com.eagle.programmar.AWK.Terminals.AWK_Punctuation;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenSequence;
@@ -65,7 +66,7 @@ public class AWK_ForStatement extends TokenSequence
 	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
 	{
 		EagleValue init = interpreter.getEagleValue(initialize);
-		interpreter.setSymbol(this, loopVar.id.getValue(), init);
+		loopVar.store(interpreter, this, init);
 
 		if (_metrics == null)
 		{
@@ -76,22 +77,29 @@ public class AWK_ForStatement extends TokenSequence
 		Eagle_Statement_Result result = Eagle_Statement_Result.NORMAL;
 		while (true)
 		{
-			boolean keepGoing = interpreter.getBoolValue(test);
+			boolean keepGoing = AWK_Value.getBool(interpreter, test);
 			if (!keepGoing)
 			{
 				break;
 			}
 
 			metric.iterate();
-			AWK_Action stmts = (AWK_Action) block.getWhich();
-
-			for (AWK_StatementOrComment stmt : stmts.statements._elements)
+			if (block.getWhich() instanceof AWK_Action)
 			{
-				result = interpreter.tryToInterpret(stmt);
-				if (result != Eagle_Statement_Result.NORMAL)
+				AWK_Action stmts = (AWK_Action) block.getWhich();
+				for (AWK_StatementOrComment stmt : stmts.statements._elements)
 				{
-					break;
+					result = interpreter.tryToInterpret(stmt);
+					if (result != Eagle_Statement_Result.NORMAL)
+					{
+						break;
+					}
 				}
+			}
+			else
+			{
+				// A single statement, without braces
+				result = interpreter.tryToInterpret(block.getWhich());
 			}
 
 			if (result == Eagle_Statement_Result.BREAK)
@@ -110,7 +118,7 @@ public class AWK_ForStatement extends TokenSequence
 				break;
 			}
 
-			interpreter.tryToInterpret(increment);
+			interpreter.getEagleValue(increment); // Discard the value of i++
 		}
 
 		// Have to guess to see if it was backwards

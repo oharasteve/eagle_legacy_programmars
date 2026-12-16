@@ -8,6 +8,10 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleHash;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.AWK.Symbols.AWK_Identifier_Reference;
+import com.eagle.programmar.AWK.Values.AWK_Array;
+import com.eagle.programmar.AWK.Values.AWK_Uninitialized;
+import com.eagle.programmar.AWK.Values.AWK_Value;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractVariable;
@@ -41,18 +45,84 @@ public class AWK_Variable extends TokenSequence
 		}
 		else
 		{
-			EagleValue val = interpreter.findSymbol(name);
-			if (subscripts != null && subscripts.isPresent() && subscripts.size() == 1)
-			{
-				EagleHash hash = (EagleHash) val;
-				AWK_VarSubscript sub = subscripts.first();
-				int key = interpreter.getIntValue(sub.expr);
-				interpreter.pushEagleValue(hash.getValue(Integer.valueOf(key)));
-			}
-			else
-			{
-				interpreter.pushEagleValue(val);
-			}
+			interpreter.pushEagleValue(fetch(interpreter));
 		}
+	}
+
+	public boolean hasSubscript()
+	{
+		if (subscripts == null || !subscripts.isPresent() || subscripts.size() == 0) return false;
+		if (subscripts.size() > 1)
+		{
+			throw new RuntimeException("Arrays of arrays are not supported: " + this);
+		}
+		return true;
+	}
+
+	// The value of the variable, or of the array element; referring to an element creates it
+	public EagleValue fetch(EagleInterpreter interpreter)
+	{
+		if (hasSubscript())
+		{
+			AWK_Array array = arrayFor(interpreter, this);
+			String key = AWK_Value.subscript(interpreter.getEagleValue(subscripts.first().expr));
+			EagleValue elt = array.get(key);
+			if (elt == null)
+			{
+				elt = new AWK_Uninitialized();
+				array.put(key, elt);
+			}
+			return elt;
+		}
+		EagleValue val = interpreter.findSymbol(id.getValue());
+		if (val == null) return new AWK_Uninitialized();
+		return val;
+	}
+
+	// Assign to the variable, or to the array element; token is where the metrics record it
+	public void store(EagleInterpreter interpreter, AbstractToken token, EagleValue value)
+	{
+		EagleValue val = value;
+		if (val instanceof AWK_Uninitialized)
+		{
+			if (AWK_Value.isArray(val))
+			{
+				throw new RuntimeException("Cannot assign an array to " + this);
+			}
+			val = new AWK_Uninitialized(); // A copy, not the same untyped variable
+		}
+		if (val instanceof EagleHash)
+		{
+			throw new RuntimeException("Cannot assign an array to " + this);
+		}
+
+		if (hasSubscript())
+		{
+			AWK_Array array = arrayFor(interpreter, token);
+			String key = AWK_Value.subscript(interpreter.getEagleValue(subscripts.first().expr));
+			array.put(key, val);
+			return;
+		}
+		EagleValue old = interpreter.findSymbol(id.getValue());
+		if (AWK_Value.isArray(old))
+		{
+			throw new RuntimeException("Cannot assign to " + id.getValue() + ", it is an array");
+		}
+		interpreter.setSymbol(token, id.getValue(), val);
+	}
+
+	// The array this variable names, created if the variable is still untyped
+	public AWK_Array arrayFor(EagleInterpreter interpreter, AbstractToken token)
+	{
+		EagleValue val = interpreter.findSymbol(id.getValue());
+		if (val instanceof AWK_Array) return (AWK_Array) val;
+		if (val instanceof AWK_Uninitialized) return ((AWK_Uninitialized) val).asArray();
+		if (val == null)
+		{
+			AWK_Array array = new AWK_Array();
+			interpreter.setSymbol(token, id.getValue(), array);
+			return array;
+		}
+		throw new RuntimeException("Cannot use " + id.getValue() + " as an array, it is a scalar");
 	}
 }

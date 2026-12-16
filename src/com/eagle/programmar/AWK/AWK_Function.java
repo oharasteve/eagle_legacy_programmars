@@ -82,6 +82,17 @@ public class AWK_Function extends TokenSequence
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		prepareMetrics(interpreter);
+
+		// Don't do anything here.
+		// We searched for all the function in a preliminary pass
+		// And we only evaluate when it is called
+	}
+
+	// Called directly, not through tryToInterpret, which would enter and leave this function's
+	// scope and so drop the parameters of a call to it that is still running (recursion)
+	public void prepareMetrics(EagleInterpreter interpreter)
+	{
 		if (_callMetrics == null)
 		{
 			_callMetrics = new CallMetrics(interpreter._metrics, id.getValue(), id);
@@ -94,10 +105,6 @@ public class AWK_Function extends TokenSequence
 		{
 			_returnMetrics = new ReturnMetrics(interpreter._metrics, id.getValue(), id);
 		}
-
-		// Don't do anything here.
-		// We searched for all the function in a preliminary pass
-		// And we only evaluate when it is called
 	}
 
 	@Override

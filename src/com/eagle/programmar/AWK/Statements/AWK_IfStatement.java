@@ -14,8 +14,10 @@ import com.eagle.programmar.AWK.AWK_Action.AWK_StatementOrComment;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.AWK_Statements;
 import com.eagle.programmar.AWK.AWK_Statements.AWK_Statement;
+import com.eagle.programmar.AWK.Terminals.AWK_Comment;
 import com.eagle.programmar.AWK.Terminals.AWK_EndOfLine;
 import com.eagle.programmar.AWK.Terminals.AWK_Keyword;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -24,6 +26,7 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
+import com.eagle.tokens.punctuation.PunctuationSemicolon;
 import com.eagle.transform.EagleTransformableStatement;
 import com.eagle.transform.EagleTransformer;
 
@@ -40,14 +43,18 @@ public class AWK_IfStatement extends TokenSequence
 
 	public static class AWK_IfElse extends TokenSequence implements AbstractStatement
 	{
+		public @S(4) @OPT PunctuationSemicolon semicolon; // if (c) x = 1; else x = 2
+		public @S(6) @OPT AWK_Comment comment;
+		public @S(8) @OPT AWK_EndOfLine eoln0;
 		public @S(10) AWK_Keyword ELSE = new AWK_Keyword("else");
 		public @S(20) @OPT AWK_EndOfLine eoln;
 		public @S(30) AWK_IfBlock blockElse;
 	}
 
+	// One statement: in if (c) x = 1; y = 2 the assignment to y is not part of the if
 	public static class AWK_IfBlock extends TokenChooser
 	{
-		public @CHOICE AWK_Statements XXstmt;
+		public @CHOICE AWK_Statement XXstmt;
 		public @CHOICE AWK_Action XXaction;
 	}
 
@@ -70,7 +77,7 @@ public class AWK_IfStatement extends TokenSequence
 			}
 		}
 
-		boolean cond1 = interpreter.getBoolValue(condition);
+		boolean cond1 = AWK_Value.getBool(interpreter, condition);
 		_metrics.get(0).completedIf(cond1);
 		if (cond1)
 		{
@@ -100,6 +107,10 @@ public class AWK_IfStatement extends TokenSequence
 					result = interpreter.tryToInterpret(stmt);
 					if (result != Eagle_Statement_Result.NORMAL) break;
 				}
+			}
+			else if (todo.getWhich() instanceof AWK_Statement)
+			{
+				result = interpreter.tryToInterpret(todo.getWhich());
 			}
 			else
 			{

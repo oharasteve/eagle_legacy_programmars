@@ -13,7 +13,12 @@ import com.eagle.math.EagleValue;
 import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.programmar.AWK.AWK_ArgumentList;
 import com.eagle.programmar.AWK.AWK_ArgumentList.AWK_MoreArguments;
+import com.eagle.programmar.AWK.AWK_Expression;
+import com.eagle.programmar.AWK.Expressions.AWK_ImplicitConcatExpression;
+import com.eagle.programmar.AWK.Expressions.AWK_ParenthesizedExpression;
 import com.eagle.programmar.AWK.Terminals.AWK_KeywordChoice;
+import com.eagle.programmar.AWK.Values.AWK_Format;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenSequence;
@@ -30,12 +35,13 @@ public class AWK_PrintStatement extends TokenSequence
 		implements EagleRunnable, EagleTransformableStatement
 {
 	public @S(10) @DOC("#print") AWK_KeywordChoice PRINT = new AWK_KeywordChoice("print", "printf");
-	public @S(20) AWK_PrintParameters params;
+	public @S(20) @OPT AWK_PrintParameters params; // Without any, print prints $0
 
+	// print (a), (b) is two arguments in parentheses, print (a, b) a list in parentheses
 	public static class AWK_PrintParameters extends TokenChooser implements AbstractStatement
 	{
-		public @FIRST AWK_Print_WithParens XXwithParens;
-		public @CHOICE AWK_Print_NoParens XXnoParens;
+		public @FIRST AWK_Print_NoParens XXnoParens;
+		public @CHOICE AWK_Print_WithParens XXwithParens;
 	}
 
 	public static class AWK_Print_WithParens extends TokenSequence
@@ -47,7 +53,7 @@ public class AWK_PrintStatement extends TokenSequence
 
 	public static class AWK_Print_NoParens extends TokenSequence
 	{
-		public @S(10) @OPT AWK_ArgumentList argList;
+		public @S(10) AWK_ArgumentList argList;
 	}
 
 	private @SKIP ArgumentsMetrics _metrics = null;
@@ -61,6 +67,10 @@ public class AWK_PrintStatement extends TokenSequence
 		}
 		ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
 
+		if (params == null || !params.isPresent())
+		{
+			throw new RuntimeException(PRINT.getValue() + " without arguments prints $0; input records are not supported");
+		}
 		AWK_ArgumentList args;
 		if (params.getWhich() instanceof AWK_Print_WithParens)
 		{
@@ -74,25 +84,83 @@ public class AWK_PrintStatement extends TokenSequence
 		{
 			throw new RuntimeException("Unexpected print argument: " + params.toString());
 		}
-
-		EagleValue val = interpreter.getEagleValue(args.expr);
-		String result = val.forceStringValue();
-		argTypes.add(val.getType());
-		System.out.print(result);
-
-		if (args.more != null)
+		if (args == null || !args.isPresent())
 		{
-			for (AWK_MoreArguments nxt : args.more._elements)
-			{
-				val = interpreter.getEagleValue(nxt.expr);
-				result = val.forceStringValue();
-				argTypes.add(val.getType());
-				System.out.print(result);
-			}
+			throw new RuntimeException(PRINT.getValue() + " without arguments prints $0; input records are not supported");
 		}
 
+		if (PRINT.getValue().equalsIgnoreCase("printf"))
+		{
+			// The first argument is the format; no newline unless the format has one
+			ArrayList<EagleValue> vals = new ArrayList<EagleValue>();
+			for (AWK_Expression arg : arguments(args))
+			{
+				EagleValue val = interpreter.getEagleValue(arg);
+				vals.add(val);
+				argTypes.add(val.getType());
+			}
+			_metrics.calledWith(argTypes);
+			String fmt = AWK_Value.toStr(vals.get(0));
+			EagleValue[] rest = vals.subList(1, vals.size()).toArray(new EagleValue[0]);
+			System.out.print(AWK_Format.sprintf(fmt, rest));
+			return;
+		}
+
+		// print separates its arguments with OFS (a blank) and ends with ORS (a newline).
+		// An argument that is a concatenation is printed piece by piece, which is the same text.
+		StringBuilder sb = new StringBuilder();
+		boolean first = true;
+		for (AWK_Expression arg : arguments(args))
+		{
+			if (!first) sb.append(' ');
+			first = false;
+			for (AWK_Expression piece : pieces(arg))
+			{
+				EagleValue val = interpreter.getEagleValue(piece);
+				argTypes.add(val.getType());
+				sb.append(AWK_Value.toStr(val, AWK_Value.OFMT));
+			}
+		}
 		_metrics.calledWith(argTypes);
-		System.out.println();
+		System.out.println(sb.toString());
+	}
+
+	private static ArrayList<AWK_Expression> arguments(AWK_ArgumentList argList)
+	{
+		ArrayList<AWK_Expression> args = new ArrayList<AWK_Expression>();
+		if ((argList.more == null || argList.more.size() == 0)
+				&& argList.expr.getWhich() instanceof AWK_ParenthesizedExpression)
+		{
+			// print(x) is print x
+			args.add(((AWK_ParenthesizedExpression) argList.expr.getWhich()).expression);
+			return args;
+		}
+		args.add(argList.expr);
+		if (argList.more != null)
+		{
+			for (AWK_MoreArguments more : argList.more._elements)
+			{
+				args.add(more.expr);
+			}
+		}
+		return args;
+	}
+
+	// The pieces of a concatenation (a b c), or the expression itself
+	private static ArrayList<AWK_Expression> pieces(AWK_Expression expr)
+	{
+		ArrayList<AWK_Expression> result = new ArrayList<AWK_Expression>();
+		if (expr.getWhich() instanceof AWK_ImplicitConcatExpression)
+		{
+			AWK_ImplicitConcatExpression concat = (AWK_ImplicitConcatExpression) expr.getWhich();
+			result.addAll(pieces(concat.left));
+			result.add(concat.right);
+		}
+		else
+		{
+			result.add(expr);
+		}
+		return result;
 	}
 
 	@Override
@@ -121,31 +189,24 @@ public class AWK_PrintStatement extends TokenSequence
 
 		ArrayList<AbstractExpression> pieces = new ArrayList<AbstractExpression>();
 		ArrayList<TypeEnum> types = new ArrayList<TypeEnum>();
-		if (metrics == null)
-		{
-			types.add(TypeEnum.STRING);
-		}
-		else
-		{
-			types.add(metrics.get(0));
-		}
-		pieces.add(transformer.transformExpression(generator, argList.expr));
-		
 		int i = 0;
-		for (AWK_MoreArguments more : argList.more._elements)
+		for (AWK_Expression arg : arguments(argList))
 		{
-			pieces.add(transformer.transformExpression(generator, more.expr));
-			if (metrics == null)
+			for (AWK_Expression piece : pieces(arg))
 			{
-				types.add(TypeEnum.STRING);
-			}
-			else
-			{
+				pieces.add(transformer.transformExpression(generator, piece));
+				if (metrics == null)
+				{
+					types.add(TypeEnum.STRING);
+				}
+				else
+				{
+					types.add(metrics.get(i));
+				}
 				i++;
-				types.add(metrics.get(i));
 			}
 		}
-		
+
 		return generator.newPrintStatement(pieces, types, true, false, this);
 	}
 }

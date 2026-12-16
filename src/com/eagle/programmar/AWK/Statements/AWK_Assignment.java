@@ -8,13 +8,12 @@ import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.math.EagleHash;
-import com.eagle.math.EagleInteger;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.AWK_Variable;
 import com.eagle.programmar.AWK.AWK_Variable.AWK_VarSubscript;
 import com.eagle.programmar.AWK.Terminals.AWK_PunctuationChoice;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -27,53 +26,21 @@ public class AWK_Assignment extends TokenSequence
 		implements EagleRunnable, AbstractStatement, EagleTransformableStatement
 {
 	public @S(10) AWK_Variable variable;
-	public @S(20) AWK_PunctuationChoice equals = new AWK_PunctuationChoice("=", "+=", "-=", "*=", "/=");
+	public @S(20) AWK_PunctuationChoice equals = new AWK_PunctuationChoice("=", "+=", "-=", "*=", "/=", "%=", "^=", "**=");
 	public @S(30) AWK_Expression expr;
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		EagleValue var = interpreter.findSymbol(variable.id.toString());
 		EagleValue val = interpreter.getEagleValue(expr);
-
-		if (variable.subscripts != null && variable.subscripts.size() == 1)
+		String oper = equals.getValue();
+		if (!oper.equals("="))
 		{
-			EagleHash hash = (EagleHash) var;
-			if (hash == null)
-			{
-				hash = new EagleHash();
-				interpreter.setSymbol(variable, variable.id.getValue(), hash);
-			}
-			AWK_VarSubscript sub = variable.subscripts.first();
-			int key = interpreter.getIntValue(sub.expr);
-			hash.putValue(Integer.valueOf(key), val);
+			// x += y is x = x + y
+			EagleValue var = variable.fetch(interpreter);
+			val = AWK_Value.arithmetic(oper.substring(0, oper.length() - 1), var, val);
 		}
-		else
-		{
-			EagleValue v;
-			switch (equals.getValue())
-			{
-			case "=":
-				v = val;
-				break;
-			case "+=":
-				v = new EagleInteger(var.forceIntegerValue() + val.forceIntegerValue());
-				break;
-			case "-=":
-				v = new EagleInteger(var.forceIntegerValue() - val.forceIntegerValue());
-				break;
-			case "*=":
-				v = new EagleInteger(var.forceIntegerValue() * val.forceIntegerValue());
-				break;
-			case "/=":
-				v = new EagleInteger(var.forceIntegerValue() / val.forceIntegerValue());
-				break;
-			default:
-				throw new RuntimeException("Unable to handle " + equals.getValue());
-			}
-
-			interpreter.setSymbol(variable, variable.id.getValue(), v);
-		}
+		variable.store(interpreter, variable, val);
 	}
 
 	@Override

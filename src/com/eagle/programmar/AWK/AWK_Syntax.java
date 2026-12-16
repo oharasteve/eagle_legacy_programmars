@@ -20,6 +20,7 @@ public class AWK_Syntax extends EagleSyntax
 		_isCaseSensitive = IS_CASE_SENSITIVE;
 		_extraCharacters = "";
 		_autoAdvance = false;
+		_continuationChar = "\\"; // A backslash at the end of a line continues the statement
 		_punctuationExceptions = new String[] {
 				"==", "!=", "<=", ">=", "++", "--", "+=", "!~", "**"
 		};

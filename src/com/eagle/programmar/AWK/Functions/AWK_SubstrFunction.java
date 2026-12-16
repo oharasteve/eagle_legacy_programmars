@@ -10,6 +10,7 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.Terminals.AWK_Keyword;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -36,19 +37,36 @@ public class AWK_SubstrFunction extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		String strArg = interpreter.getStrValue(expr);
-		int sc = interpreter.getIntValue(scExpr) - 1;
-		if (sc > strArg.length()) throw new RuntimeException("Error on substr for " + strArg);
+		// As mawk computes it: positions count from 1 and are truncated, not rounded;
+		// a start before 1 is moved to 1 and the length grows by 1 for each place moved past 0
+		String strArg = AWK_Value.toStr(interpreter.getEagleValue(expr));
+		int len = strArg.length();
+		long sc = truncate(AWK_Value.toNumber(interpreter.getEagleValue(scExpr))) - 1;
+		long nc = Integer.MAX_VALUE;
 		if (ncExpr != null && ncExpr.isPresent())
 		{
-			int nc = interpreter.getIntValue(ncExpr);
-			if (sc + nc > strArg.length()) nc = strArg.length() - sc;
-			interpreter.pushStr(strArg.substring(sc, sc + nc)); // AWK substr() starts with 1, not 0
+			nc = truncate(AWK_Value.toNumber(interpreter.getEagleValue(ncExpr)));
 		}
-		else
+		if (sc < 0)
 		{
-			interpreter.pushStr(strArg.substring(sc));
+			nc -= sc + 1;
+			sc = 0;
 		}
+		if (sc >= len || nc <= 0)
+		{
+			interpreter.pushStr("");
+			return;
+		}
+		if (nc > len - sc) nc = len - sc;
+		interpreter.pushStr(strArg.substring((int) sc, (int) (sc + nc))); // AWK substr() starts with 1, not 0
+	}
+
+	private static long truncate(double d)
+	{
+		if (Double.isNaN(d)) return 0;
+		if (d > Integer.MAX_VALUE) return Integer.MAX_VALUE;
+		if (d < Integer.MIN_VALUE) return Integer.MIN_VALUE;
+		return (long) d;
 	}
 
 	@Override

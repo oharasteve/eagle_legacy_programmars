@@ -12,6 +12,7 @@ import com.eagle.math.EagleInteger;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.AWK.AWK_Variable;
 import com.eagle.programmar.AWK.Terminals.AWK_PunctuationChoice;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -29,22 +30,22 @@ public class AWK_PostIncrementExpression extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		EagleValue val = interpreter.findSymbol(var.id.getValue());
-		int prev = val.forceIntegerValue();
-		int curr;
+		// The value is the number before the change
+		EagleValue prev = AWK_Value.number(AWK_Value.toNumber(var.fetch(interpreter)));
+		EagleValue curr;
 		switch (operator.getValue())
 		{
 		case "++":
-			curr = prev + 1;
+			curr = AWK_Value.arithmetic("+", prev, new EagleInteger(1));
 			break;
 		case "--":
-			curr = prev - 1;
+			curr = AWK_Value.arithmetic("-", prev, new EagleInteger(1));
 			break;
 		default:
 			throw new RuntimeException("Unexpected operator: " + operator);
 		}
-		interpreter.setSymbol(var, var.id.getValue(), new EagleInteger(curr));
-		interpreter.pushInt(prev);
+		var.store(interpreter, var, curr);
+		interpreter.pushEagleValue(prev);
 	}
 
 	@Override

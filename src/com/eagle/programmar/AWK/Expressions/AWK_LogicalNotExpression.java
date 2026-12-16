@@ -8,6 +8,8 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.Terminals.AWK_Punctuation;
+import com.eagle.programmar.AWK.Values.AWK_Value;
+import com.eagle.tokens.PrecedenceOperator.AllowedPrecedence;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -20,12 +22,13 @@ public class AWK_LogicalNotExpression extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) AWK_Punctuation operator = new AWK_Punctuation('!');
-	public @S(20) AWK_Expression expr;
+	public @S(20) AWK_Expression expr = new AWK_Expression(AWK_MultiplicativeExpression.class,
+			AllowedPrecedence.HIGHER); // -2^2 is -(2^2); -3 + 5 is (-3) + 5
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		boolean value = interpreter.getBoolValue(expr);
+		boolean value = AWK_Value.getBool(interpreter, expr);
 		interpreter.pushBool(!value);
 	}
 

@@ -12,6 +12,7 @@ import com.eagle.metrics.Operator2Metrics;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.Terminals.AWK_PunctuationChoice;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -35,99 +36,38 @@ public class AWK_RelationalExpression extends PrecedenceOperator
 		EagleValue leftValue = interpreter.getEagleValue(left);
 		EagleValue rightValue = interpreter.getEagleValue(right);
 		String oper = operator.toString();
-
 		if (_metrics == null)
 		{
 			_metrics = new Operator2Metrics(interpreter._metrics, operator, oper);
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
 
-		if (leftValue.isString() || rightValue.isString())
+		// Numbers compare as numbers; if either side is a string, both compare as strings
+		int cmp = AWK_Value.compare(leftValue, rightValue);
+		switch (oper)
 		{
-			String leftStr = leftValue.forceStringValue();
-			String rightStr = rightValue.forceStringValue();
-			switch (oper)
-			{
-			case "==":
-				interpreter.pushBool(leftStr.equals(rightStr));
-				return;
-			case "!=":
-				interpreter.pushBool(!leftStr.equals(rightStr));
-				return;
-			}
+		case "==":
+			interpreter.pushBool(cmp == 0);
+			return;
+		case "!=":
+			interpreter.pushBool(cmp != 0);
+			return;
+		case "<":
+			interpreter.pushBool(cmp == -1);
+			return;
+		case "<=":
+			interpreter.pushBool(cmp == -1 || cmp == 0);
+			return;
+		case ">":
+			interpreter.pushBool(cmp == 1);
+			return;
+		case ">=":
+			interpreter.pushBool(cmp == 1 || cmp == 0);
+			return;
+		default:
+			throw new RuntimeException("Unexpected relational operator: " +
+					leftValue + " " + oper + " " + rightValue);
 		}
-
-		if (leftValue.isDouble() || rightValue.isDouble())
-		{
-			double leftDbl = leftValue.forceDoubleValue();
-			double rightDbl = rightValue.forceDoubleValue();
-			switch (oper)
-			{
-			case "==":
-				interpreter.pushBool(leftDbl == rightDbl);
-				return;
-			case "!=":
-				interpreter.pushBool(leftDbl != rightDbl);
-				return;
-			case "<":
-				interpreter.pushBool(leftDbl < rightDbl);
-				return;
-			case "<=":
-				interpreter.pushBool(leftDbl <= rightDbl);
-				return;
-			case ">":
-				interpreter.pushBool(leftDbl > rightDbl);
-				return;
-			case ">=":
-				interpreter.pushBool(leftDbl >= rightDbl);
-				return;
-			}
-		}
-
-		if (leftValue.isInteger() || rightValue.isInteger())
-		{
-			int leftInt = leftValue.forceIntegerValue();
-			int rightInt = rightValue.forceIntegerValue();
-			switch (oper)
-			{
-			case "==":
-				interpreter.pushBool(leftInt == rightInt);
-				return;
-			case "!=":
-				interpreter.pushBool(leftInt != rightInt);
-				return;
-			case "<":
-				interpreter.pushBool(leftInt < rightInt);
-				return;
-			case "<=":
-				interpreter.pushBool(leftInt <= rightInt);
-				return;
-			case ">":
-				interpreter.pushBool(leftInt > rightInt);
-				return;
-			case ">=":
-				interpreter.pushBool(leftInt >= rightInt);
-				return;
-			}
-		}
-
-		if (leftValue.isBoolean() && rightValue.isBoolean())
-		{
-			boolean leftBool = leftValue.forceBooleanValue();
-			boolean rightBool = rightValue.forceBooleanValue();
-			switch (oper)
-			{
-			case "==":
-				interpreter.pushBool(leftBool == rightBool);
-				return;
-			case "!=":
-				interpreter.pushBool(leftBool != rightBool);
-				return;
-			}
-		}
-
-		throw new RuntimeException("Unexpected relational operator: " +
-				leftValue + " " + oper + " " + rightValue);
 	}
 
 	@Override
