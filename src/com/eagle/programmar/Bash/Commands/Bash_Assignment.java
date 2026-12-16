@@ -3,19 +3,29 @@
 
 package com.eagle.programmar.Bash.Commands;
 
+import com.eagle.generate.AssignmentEnum;
+import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.Bash.Bash_Expression;
+import com.eagle.programmar.Bash.Bash_Program;
 import com.eagle.programmar.Bash.Bash_Variable;
 import com.eagle.programmar.Bash.Terminals.Bash_Filename;
 import com.eagle.programmar.Bash.Terminals.Bash_Keyword;
 import com.eagle.programmar.Bash.Terminals.Bash_PunctuationChoice;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformableStatement;
+import com.eagle.transform.EagleTransformer;
 
-public class Bash_Assignment extends TokenSequence implements EagleRunnable, AbstractStatement
+public class Bash_Assignment extends TokenSequence
+		implements EagleRunnable, AbstractStatement, EagleTransformableStatement
 {
 	public @S(10) @OPT Bash_Keyword LOCAL = new Bash_Keyword("local");
 	public @S(20) @DOC("#Shell-Arithmetic") @OPT Bash_Keyword LET = new Bash_Keyword("let");
@@ -47,5 +57,30 @@ public class Bash_Assignment extends TokenSequence implements EagleRunnable, Abs
 		default:
 			throw new RuntimeException("Unexpected assignment operator: " + equals.getValue());
 		}
+	}
+
+	@Override
+	public AbstractStatement transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		String name = variable.id.getValue();
+		if (!Bash_Program.isDeclaredVariable(name))
+		{
+			// Sorry, cannot redefine true or false
+			return null;
+		}
+		if (!(what.getWhich() instanceof Bash_Expression))
+		{
+			throw new RuntimeException("Unexpected assignment variable: " + what.getWhich());
+		}
+		if (!equals.getValue().equals("="))
+		{
+			throw new RuntimeException("Unexpected assignment operator: " + equals.getValue());
+		}
+
+		AbstractExpression value = transformer.transformExpression(generator, (Bash_Expression) what.getWhich());
+		AbstractExpression asgExpr = generator.newAssignmentExpression(name,
+				SubscriptEnum.FIRST_IS_ZERO, null, AssignmentEnum.EQUALS, value, this);
+		return generator.newExpressionStatement(asgExpr, this);
 	}
 }

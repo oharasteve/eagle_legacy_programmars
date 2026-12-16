@@ -113,12 +113,14 @@ public class Bash_Relational_Expression extends PrecedenceOperator
 	{
 		AbstractExpression leftExpr = transformer.transformExpression(generator, left);
 		AbstractExpression rightExpr = transformer.transformExpression(generator, right);
-		Oper2Types types = transformer.findOperator2Metric(operator);
+		Oper2Types types = transformer.findOperator2Metric(operator.getWhich());
 
-		switch (operator.toString())
+		switch (operator.getWhich().toString())
 		{
+		case "==":
 		case "-eq":
 			return generator.newRelationalExpression(types, leftExpr, RelationalEnum.EQUALS, rightExpr, this);
+		case "!=":
 		case "-ne":
 			return generator.newRelationalExpression(types, leftExpr, RelationalEnum.NOT_EQUALS, rightExpr, this);
 		case "-lt":

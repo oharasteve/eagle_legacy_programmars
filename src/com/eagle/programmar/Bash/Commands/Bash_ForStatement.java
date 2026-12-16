@@ -3,6 +3,11 @@
 
 package com.eagle.programmar.Bash.Commands;
 
+import java.util.ArrayList;
+
+import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.RelationalEnum;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult;
 import com.eagle.math.EagleInteger;
@@ -16,9 +21,15 @@ import com.eagle.programmar.Bash.Symbols.Bash_Identifier_Reference;
 import com.eagle.programmar.Bash.Terminals.Bash_Keyword;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformableStatement;
+import com.eagle.transform.EagleTransformer;
 
-public class Bash_ForStatement extends TokenSequence implements AbstractStatement, EagleRunnableWithResult
+public class Bash_ForStatement extends TokenSequence
+		implements AbstractStatement, EagleRunnableWithResult, EagleTransformableStatement
 {
 	public @S(10) @DOC("#Looping-Constructs") Bash_Keyword FOR = new Bash_Keyword("for");
 	public @S(20) Bash_Identifier_Reference id;
@@ -88,5 +99,32 @@ public class Bash_ForStatement extends TokenSequence implements AbstractStatemen
 
 		_metrics.completedLoop(metric, start > stop);
 		return result;
+	}
+
+	@Override
+	public AbstractStatement transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		if (!(values._elements.get(0).getWhich() instanceof Bash_RangeExpression))
+		{
+			throw new RuntimeException("FOR statement requires a Range of values");
+		}
+		Bash_RangeExpression range = (Bash_RangeExpression) values._elements.get(0).getWhich();
+		AbstractExpression initExpr = range.start.transformExpression(transformer, generator);
+		AbstractExpression termExpr = range.stop.transformExpression(transformer, generator);
+
+		// {1..10} counts up, {10..1} counts down
+		RelationalEnum relOp = RelationalEnum.LESS_EQUALS;
+		AbstractExpression incrExpr = null;
+		if (Integer.parseInt(range.start.getValue()) > Integer.parseInt(range.stop.getValue()))
+		{
+			relOp = RelationalEnum.GREATER_EQUALS;
+			incrExpr = generator.newNumberExpression("-1", range);
+		}
+
+		ArrayList<AbstractStatement> actionList = Bash_Element.transformStatements(transformer, generator, statements);
+		AbstractVariable var = generator.newVariable(id.getValue());
+		return generator.newForRangeStatement(var, TypeEnum.VOID, initExpr,
+				relOp, termExpr, incrExpr, actionList, this);
 	}
 }

@@ -5,18 +5,25 @@ package com.eagle.programmar.Bash.Commands;
 
 import java.util.ArrayList;
 
+import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult;
 import com.eagle.metrics.IfCondMetrics;
 import com.eagle.programmar.Bash.Bash_Condition;
-import com.eagle.programmar.Bash.Bash_EndOfLine;
 import com.eagle.programmar.Bash.Bash_Element;
+import com.eagle.programmar.Bash.Bash_EndOfLine;
 import com.eagle.programmar.Bash.Terminals.Bash_Keyword;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformableStatement;
+import com.eagle.transform.EagleTransformer;
 
-public class Bash_IfStatement extends TokenSequence implements AbstractStatement, EagleRunnableWithResult
+public class Bash_IfStatement extends TokenSequence
+		implements AbstractStatement, EagleRunnableWithResult, EagleTransformableStatement
 {
 	public @S(10) @DOC("#Conditional-Constructs") Bash_Keyword IF = new Bash_Keyword("if");
 	public @S(20) @OPT Bash_Keyword TEST = new Bash_Keyword("test");
@@ -121,5 +128,33 @@ public class Bash_IfStatement extends TokenSequence implements AbstractStatement
 		}
 
 		return result;
+	}
+
+	@Override
+	public AbstractStatement transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		AbstractExpression cond = transformer.transformExpression(generator, condition);
+		ArrayList<AbstractStatement> ifTrue = Bash_Element.transformStatements(transformer, generator, statements);
+		ArrayList<AbstractStatement> ifFalse = new ArrayList<AbstractStatement>();
+		if (elseBlock != null && elseBlock.isPresent())
+		{
+			ifFalse = Bash_Element.transformStatements(transformer, generator, elseBlock.statements);
+		}
+
+		if (elseIfBlock == null || elseIfBlock.size() == 0)
+		{
+			return generator.newIfStatement(cond, ifTrue, ifFalse, this);
+		}
+
+		// Dang, need some "elif" blocks
+		ArrayList<AbstractExpression> elseIfConds = new ArrayList<AbstractExpression>();
+		ArrayList<ArrayList<AbstractStatement>> elseIfParts = new ArrayList<ArrayList<AbstractStatement>>();
+		for (Bash_If_Elif elif : elseIfBlock._elements)
+		{
+			elseIfConds.add(transformer.transformExpression(generator, elif.condition));
+			elseIfParts.add(Bash_Element.transformStatements(transformer, generator, elif.statements));
+		}
+		return generator.newIfElseIfStatement(cond, ifTrue, elseIfConds, elseIfParts, ifFalse, this);
 	}
 }

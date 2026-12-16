@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.Bash.Commands;
 
+import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.metrics.ArgumentsMetrics;
@@ -15,9 +17,15 @@ import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformableStatement;
+import com.eagle.transform.EagleTransformer;
 
-public class Bash_EchoCommand extends TokenSequence implements EagleRunnable, AbstractStatement
+public class Bash_EchoCommand extends TokenSequence
+		implements EagleRunnable, AbstractStatement, EagleTransformableStatement
 {
 	public @S(10) @DOC("#index-echo") Bash_Keyword ECHO = new Bash_Keyword("echo");
 	public @S(20) @OPT TokenList<Bash_EchoOption> options;
@@ -60,23 +68,7 @@ public class Bash_EchoCommand extends TokenSequence implements EagleRunnable, Ab
 		Bash_Function_Explicit func = (Bash_Function_Explicit) interpreter.getCurrentFunction();
 		if (func == null)
 		{
-			boolean doNewLine = true;
-			if (options != null)
-			{
-				for (Bash_EchoOption opt : options._elements)
-				{
-					if (opt.getWhich() instanceof Bash_Keyword)
-					{
-						Bash_Keyword kw = (Bash_Keyword) opt.getWhich();
-						if (kw.getValue().equals("-n"))
-						{
-							doNewLine = false;
-						}
-					}
-				}
-			}
-
-			if (doNewLine)
+			if (hasNewLine())
 			{
 				System.out.println(value);
 			}
@@ -96,5 +88,44 @@ public class Bash_EchoCommand extends TokenSequence implements EagleRunnable, Ab
 				func._echoOutputs += "\n" + value;
 			}
 		}
+	}
+
+	private boolean hasNewLine()
+	{
+		if (options != null)
+		{
+			for (Bash_EchoOption opt : options._elements)
+			{
+				if (opt.getWhich() instanceof Bash_Keyword)
+				{
+					Bash_Keyword kw = (Bash_Keyword) opt.getWhich();
+					if (kw.getValue().equals("-n"))
+					{
+						return false;
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	@Override
+	public AbstractStatement transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		AbstractExpression line;
+		if (what == null || !what.isPresent())
+		{
+			line = generator.newLiteralExpression("", this);
+		}
+		else if (what.getWhich() instanceof Bash_Expression)
+		{
+			line = transformer.transformExpression(generator, (Bash_Expression) what.getWhich());
+		}
+		else
+		{
+			throw new RuntimeException("Unexpected echo value: " + what.getWhich());
+		}
+		return generator.newPrintStatement1(line, TypeEnum.STRING, hasNewLine(), false, this);
 	}
 }

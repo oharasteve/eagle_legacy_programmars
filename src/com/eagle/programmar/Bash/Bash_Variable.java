@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.Bash;
 
+import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleArray;
@@ -11,11 +13,17 @@ import com.eagle.programmar.Bash.Symbols.Bash_Identifier_Reference;
 import com.eagle.programmar.Bash.Terminals.Bash_Number;
 import com.eagle.programmar.Bash.Terminals.Bash_Punctuation;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationColon;
 import com.eagle.tokens.punctuation.PunctuationLeftBracket;
 import com.eagle.tokens.punctuation.PunctuationRightBracket;
+import com.eagle.transform.EagleTransformableExpression;
+import com.eagle.transform.EagleTransformer;
 
-public class Bash_Variable extends TokenSequence implements EagleRunnable
+public class Bash_Variable extends TokenSequence implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) @OPT Bash_Punctuation dollar = new Bash_Punctuation("$");
 	public @S(20) Bash_Identifier_Reference id;
@@ -65,5 +73,21 @@ public class Bash_Variable extends TokenSequence implements EagleRunnable
 		{
 			interpreter.pushEagleValue(value);
 		}
+	}
+
+	@Override
+	public AbstractExpression transformExpression(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		AbstractExpression subscrExpr = null;
+		if (subscript != null && subscript.isPresent())
+		{
+			subscrExpr = transformer.transformExpression(generator, subscript.expr);
+		}
+		if (scnc != null && scnc.isPresent())
+		{
+			throw new RuntimeException("Need to implement ${str:sc:nc} with numbers");
+		}
+		return generator.newVariableExpression(id.getValue(), SubscriptEnum.FIRST_IS_ZERO, subscrExpr, this);
 	}
 }

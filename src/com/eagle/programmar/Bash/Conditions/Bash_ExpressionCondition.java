@@ -3,12 +3,19 @@
 
 package com.eagle.programmar.Bash.Conditions;
 
+import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.Bash.Bash_Expression;
 import com.eagle.tokens.PrimaryOperator;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformableExpression;
+import com.eagle.transform.EagleTransformer;
 
-public class Bash_ExpressionCondition extends PrimaryOperator implements EagleRunnable
+public class Bash_ExpressionCondition extends PrimaryOperator implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) Bash_Expression expression;
 
@@ -16,5 +23,12 @@ public class Bash_ExpressionCondition extends PrimaryOperator implements EagleRu
 	public void interpret(EagleInterpreter interpreter)
 	{
 		interpreter.tryToInterpret(expression);
+	}
+
+	@Override
+	public AbstractExpression transformExpression(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		return transformer.transformExpression(generator, expression);
 	}
 }
