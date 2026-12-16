@@ -10,6 +10,7 @@ import com.eagle.programmar.Python.Python_ComplexStatement;
 import com.eagle.programmar.Python.Python_Expression;
 import com.eagle.programmar.Python.Python_Generator;
 import com.eagle.programmar.Python.Python_Type;
+import com.eagle.programmar.Python.Expressions.Python_Literals;
 import com.eagle.programmar.Python.Terminals.Python_Comment;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenSequence;
@@ -52,6 +53,11 @@ public class Python_ExpressionStatement extends TokenSequence
 	public AbstractStatement transformStatement(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
+		if (expression.getWhich() instanceof Python_Literals)
+		{
+			// Added on the shane branch, Dec 2026: a string on its own (a docstring) does nothing
+			return null;
+		}
 		AbstractExpression newExpr = transformer.transformExpression(generator, expression);
 		return generator.newExpressionStatement(newExpr, this);
 	}

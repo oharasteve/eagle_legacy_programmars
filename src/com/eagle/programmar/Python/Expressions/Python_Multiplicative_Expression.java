@@ -55,7 +55,8 @@ public class Python_Multiplicative_Expression extends PrecedenceOperator
 			interpreter.pushDouble((double) leftInt / rightInt);
 			break;
 		case "//":
-			interpreter.pushInt(leftInt / rightInt);
+			// Fixed on the shane branch, Dec 2026: Python rounds down, so -7 // 2 is -4
+			interpreter.pushInt(Math.floorDiv(leftInt, rightInt));
 			break;
 		case "%":
 			interpreter.pushInt(Math.floorMod(leftInt, rightInt));

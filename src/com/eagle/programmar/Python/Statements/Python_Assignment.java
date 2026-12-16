@@ -13,6 +13,7 @@ import com.eagle.math.EagleValue;
 import com.eagle.programmar.Python.Python_Expression;
 import com.eagle.programmar.Python.Python_Subscript;
 import com.eagle.programmar.Python.Python_Type;
+import com.eagle.programmar.Python.Python_Variable;
 import com.eagle.programmar.Python.Python_VariableList;
 import com.eagle.programmar.Python.Python_VariableList.Python_Just_Var;
 import com.eagle.programmar.Python.Python_VariableList.Python_VariableAndSubscript;
@@ -60,6 +61,21 @@ public class Python_Assignment extends TokenSequence
 		public @S(20) Python_Type type;
 	}
 
+	// Added on the shane branch, Dec 2026: the name assigned, when it is a plain name
+	public String targetName()
+	{
+		if (varList.vars.getPrimaryCount() != 1) return null;
+		Python_VariableOrList vars = varList.vars.first();
+		if (!(vars.getWhich() instanceof Python_Just_Var)) return null;
+		Python_Just_Var justVar = (Python_Just_Var) vars.getWhich();
+		if (justVar.variable.getPrimaryCount() != 1) return null;
+		Python_VariableAndSubscript var = justVar.variable.first();
+		if (var.subscript != null && var.subscript.isPresent()) return null;
+		if (subscripts != null && subscripts.isPresent() && subscripts.size() > 0) return null;
+		if (!(var.variable.var.getWhich() instanceof Python_Identifier_Reference)) return null;
+		return ((Python_Identifier_Reference) var.variable.var.getWhich()).getValue();
+	}
+
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
@@ -78,19 +94,19 @@ public class Python_Assignment extends TokenSequence
 			{
 			case "=":
 				EagleValue val = interpreter.getEagleValue(expression);
-				interpreter.setSymbol(var, id.getValue(), val);
+				Python_Variable.assign(interpreter, var, id.getValue(), val);
 				break;
 			case "+=":
 				int newVal1 = interpreter.getIntValue(expression);
-				EagleValue oldVar1 = interpreter.findSymbol(id.toString());
+				EagleValue oldVar1 = Python_Variable.lookup(interpreter, id.toString());
 				EagleInteger newValue1 = new EagleInteger(oldVar1.forceIntegerValue() + newVal1);
-				interpreter.setSymbol(var, id.getValue(), newValue1);
+				Python_Variable.assign(interpreter, var, id.getValue(), newValue1);
 				break;
 			case "-=":
 				int newVal2 = interpreter.getIntValue(expression);
-				EagleValue oldVar2 = interpreter.findSymbol(id.toString());
+				EagleValue oldVar2 = Python_Variable.lookup(interpreter, id.toString());
 				EagleInteger newValue2 = new EagleInteger(oldVar2.forceIntegerValue() - newVal2);
-				interpreter.setSymbol(var, id.getValue(), newValue2);
+				Python_Variable.assign(interpreter, var, id.getValue(), newValue2);
 				break;
 			default:
 				throw new RuntimeException("Unexpected assignment operator: " + operator.getValue());

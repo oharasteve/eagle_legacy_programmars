@@ -16,6 +16,7 @@ import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.programmar.Python.Python_Expression;
 import com.eagle.programmar.Python.Python_Generator;
+import com.eagle.programmar.Python.Python_Syntax.Python_Multiline_Syntax;
 import com.eagle.programmar.Python.Python_Variable;
 import com.eagle.programmar.Python.Expressions.Python_Additive_Expression;
 import com.eagle.programmar.Python.Expressions.Python_Assignment_Expression;
@@ -39,7 +40,7 @@ public class Python_Print_Function extends PrimaryOperator
 {
 	public @S(10) Python_Keyword PRINT = new Python_Keyword("print");
 	public @S(20) @NOSPACE PunctuationLeftParen leftParen;
-	public @S(30) @NOSPACE SeparatedList<Python_Expression, PunctuationComma> exprs;
+	public @S(30) @NOSPACE @SYNTAX(Python_Multiline_Syntax.class) SeparatedList<Python_Expression, PunctuationComma> exprs;
 	public @S(40) @NOSPACE PunctuationRightParen rightParen;
 
 	private @SKIP ArgumentsMetrics _metrics = null;

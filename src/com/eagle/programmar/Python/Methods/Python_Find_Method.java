@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Python.Methods;
 
+import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.SubstringSCEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
@@ -13,13 +14,19 @@ import com.eagle.programmar.Python.Terminals.Python_Keyword;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationPeriod;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
+import com.eagle.transform.EagleTransformableExpression;
+import com.eagle.transform.EagleTransformer;
 
 public class Python_Find_Method extends PrimaryOperator
-		implements EagleRunnable
+		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) Python_Variable string;
 	public @S(20) @NOSPACE PunctuationPeriod dot;
@@ -42,13 +49,37 @@ public class Python_Find_Method extends PrimaryOperator
 		String patt = interpreter.getStrValue(pattern);
 		if (scExpr != null && scExpr.isPresent())
 		{
-			int sc = interpreter.getIntValue(scExpr);
-			interpreter.pushInt(str.indexOf(patt, sc));
+			// Fixed on the shane branch, Dec 2026: the start is scExpr.start; a negative one counts from the end
+			int sc = startIndex(interpreter.getIntValue(scExpr.start), str.length());
+			interpreter.pushInt(sc > str.length() ? -1 : str.indexOf(patt, sc));
 		}
 		else
 		{
 			interpreter.pushInt(str.indexOf(patt));
 		}
+	}
+
+	// Added on the shane branch, Dec 2026
+	@Override
+	public AbstractExpression transformExpression(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		AbstractVariable theStr = generator.newVariable(string.var.getWhich().toString());
+		AbstractExpression thePattern = transformer.transformExpression(generator, pattern);
+		AbstractExpression theSC = null;
+		if (scExpr != null && scExpr.isPresent())
+		{
+			theSC = transformer.transformExpression(generator, scExpr.start);
+		}
+		return generator.newIndexOfFunction(theStr, thePattern, theSC, SubstringSCEnum.FIRST_CHAR_IS_ZERO, this);
+	}
+
+	// Added on the shane branch, Dec 2026: Python's slice start, -1 being the last character
+	public static int startIndex(int sc, int length)
+	{
+		if (sc < 0) sc += length;
+		if (sc < 0) sc = 0;
+		return sc;
 	}
 
 	public static Python_Expression generateIndexOf(Python_Variable str, Python_Expression patt,

@@ -57,8 +57,32 @@ public class Python_Relational_Expression extends PrecedenceOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		EagleValue leftValue = interpreter.getEagleValue(left);
+		interpreter.pushBool(compareChain(interpreter) != null);
+	}
+
+	// Added on the shane branch, Dec 2026: a < b <= c means a < b and b <= c, with b evaluated once
+	// and c not evaluated at all when a < b is false.
+	// Returns the right operand's value when the comparison holds, null when it does not.
+	private EagleValue compareChain(EagleInterpreter interpreter)
+	{
+		EagleValue leftValue;
+		if (left.getWhich() instanceof Python_Relational_Expression)
+		{
+			Python_Relational_Expression leftRel = (Python_Relational_Expression) left.getWhich();
+			leftValue = leftRel.compareChain(interpreter);
+			if (leftValue == null) return null;
+		}
+		else
+		{
+			leftValue = interpreter.getEagleValue(left);
+		}
 		EagleValue rightValue = interpreter.getEagleValue(right);
+		if (compare(interpreter, leftValue, rightValue)) return rightValue;
+		return null;
+	}
+
+	private boolean compare(EagleInterpreter interpreter, EagleValue leftValue, EagleValue rightValue)
+	{
 		String oper = operator.getWhich().toString();
 
 		if (_metrics == null)
@@ -67,47 +91,57 @@ public class Python_Relational_Expression extends PrecedenceOperator
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
 
-		if (leftValue.isString() || rightValue.isString())
+		if (leftValue.isString() && rightValue.isString())
 		{
-			String leftStr = leftValue.forceStringValue();
-			String rightStr = rightValue.forceStringValue();
+			// Strings compare by character codes
+			return compared(oper, leftValue.forceStringValue().compareTo(rightValue.forceStringValue()));
+		}
+		else if (leftValue.isString() || rightValue.isString())
+		{
+			// A string is never equal to a number, and they cannot be ordered
 			switch (oper)
 			{
 			case "==":
-				interpreter.pushBool(leftStr.equals(rightStr));
-				return;
-			case "!=":
-				interpreter.pushBool(!leftStr.equals(rightStr));
-				return;
+				return false;
+			case "!=", "<>":
+				return true;
+			default:
+				throw new RuntimeException("TypeError: '" + oper + "' not supported between " +
+						leftValue.getType() + " and " + rightValue.getType());
 			}
+		}
+		else if (leftValue.isDouble() || rightValue.isDouble())
+		{
+			return compared(oper, Double.compare(leftValue.forceDoubleValue(), rightValue.forceDoubleValue()));
+		}
+		else if (leftValue.isBoolean() && rightValue.isBoolean())
+		{
+			return compared(oper, Boolean.compare(leftValue.forceBooleanValue(), rightValue.forceBooleanValue()));
 		}
 		else
 		{
-			int leftInt = leftValue.forceIntegerValue();
-			int rightInt = rightValue.forceIntegerValue();
-			switch (oper)
-			{
-			case "==":
-				interpreter.pushBool(leftInt == rightInt);
-				return;
-			case "!=", "<>":
-				interpreter.pushBool(leftInt != rightInt);
-				return;
-			case "<":
-				interpreter.pushBool(leftInt < rightInt);
-				return;
-			case "<=":
-				interpreter.pushBool(leftInt <= rightInt);
-				return;
-			case ">":
-				interpreter.pushBool(leftInt > rightInt);
-				return;
-			case ">=":
-				interpreter.pushBool(leftInt >= rightInt);
-				return;
-			default:
-				throw new RuntimeException("Unable to handle operator: " + oper);
-			}
+			return compared(oper, Integer.compare(leftValue.forceIntegerValue(), rightValue.forceIntegerValue()));
+		}
+	}
+
+	private static boolean compared(String oper, int cmp)
+	{
+		switch (oper)
+		{
+		case "==":
+			return cmp == 0;
+		case "!=", "<>":
+			return cmp != 0;
+		case "<":
+			return cmp < 0;
+		case "<=":
+			return cmp <= 0;
+		case ">":
+			return cmp > 0;
+		case ">=":
+			return cmp >= 0;
+		default:
+			throw new RuntimeException("Unable to handle operator: " + oper);
 		}
 	}
 
@@ -115,8 +149,24 @@ public class Python_Relational_Expression extends PrecedenceOperator
 	public AbstractExpression transformExpression(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
-		AbstractExpression leftExpr = transformer.transformExpression(generator, left);
 		AbstractExpression rightExpr = transformer.transformExpression(generator, right);
+		if (left.getWhich() instanceof Python_Relational_Expression)
+		{
+			// Added on the shane branch, Dec 2026: a < b <= c becomes a < b && b <= c
+			Python_Relational_Expression leftRel = (Python_Relational_Expression) left.getWhich();
+			AbstractExpression firstExpr = leftRel.transformExpression(transformer, generator);
+			AbstractExpression middleExpr = transformer.transformExpression(generator, leftRel.right);
+			AbstractExpression secondExpr = transformOne(transformer, generator, middleExpr, rightExpr);
+			return generator.newLogicalAndExpression(firstExpr, secondExpr, this);
+		}
+		AbstractExpression leftExpr = transformer.transformExpression(generator, left);
+		return transformOne(transformer, generator, leftExpr, rightExpr);
+	}
+
+	private AbstractExpression transformOne(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			AbstractExpression leftExpr, AbstractExpression rightExpr)
+	{
 		Oper2Types types = transformer.findOperator2Metric(operator.getWhich());
 
 		switch (operator.getWhich().toString())

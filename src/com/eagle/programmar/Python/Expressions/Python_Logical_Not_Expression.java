@@ -27,7 +27,7 @@ public class Python_Logical_Not_Expression extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		boolean value = interpreter.getBoolValue(expr);
+		boolean value = Python_Expression.isTrue(interpreter, expr);
 		interpreter.pushBool(!value);
 	}
 

@@ -7,6 +7,7 @@ import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.LogicalOrEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.Python.Python_Expression;
 import com.eagle.programmar.Python.Python_Generator;
 import com.eagle.programmar.Python.Terminals.Python_Comment;
@@ -40,23 +41,24 @@ public class Python_Logical_Or_Expression extends PrecedenceOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		boolean leftValue = interpreter.getBoolValue(left);
 		switch (operator.getWhich().toString())
 		{
 		case "or":
-			if (leftValue)
+			// Changed on the shane branch, Dec 2026: the value is an operand, so "" or "z" is "z"
+			EagleValue first = interpreter.getEagleValue(left);
+			if (Python_Expression.isTrue(first))
 			{
 				// Short circuit, don't bother with RHS
-				interpreter.pushBool(true);
+				interpreter.pushEagleValue(first);
 			}
 			else
 			{
-				boolean rightValue = interpreter.getBoolValue(right);
-				interpreter.pushBool(rightValue);
+				interpreter.tryToInterpret(right);
 			}
 			return;
 		case "^":
-			boolean rightValue = interpreter.getBoolValue(right);
+			boolean leftValue = Python_Expression.isTrue(interpreter, left);
+			boolean rightValue = Python_Expression.isTrue(interpreter, right);
 			interpreter.pushBool(leftValue ^ rightValue); // Exclusive or, XOR
 			return;
 		}

@@ -51,8 +51,9 @@ public class Python_StartsWith_Method extends PrimaryOperator
 		String patt = interpreter.getStrValue(pattern);
 		if (scExpr != null && scExpr.isPresent())
 		{
-			int sc = interpreter.getIntValue(scExpr);
-			interpreter.pushBool(str.startsWith(patt, sc));
+			// Fixed on the shane branch, Dec 2026: the start is scExpr.start; a negative one counts from the end
+			int sc = Python_Find_Method.startIndex(interpreter.getIntValue(scExpr.start), str.length());
+			interpreter.pushBool(sc <= str.length() && str.startsWith(patt, sc));
 		}
 		else
 		{

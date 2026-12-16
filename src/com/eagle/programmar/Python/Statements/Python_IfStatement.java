@@ -12,6 +12,9 @@ import com.eagle.metrics.IfCondMetrics;
 import com.eagle.programmar.Python.Python_ComplexStatement;
 import com.eagle.programmar.Python.Python_Expression;
 import com.eagle.programmar.Python.Python_Generator;
+import com.eagle.programmar.Python.Expressions.Python_Literals;
+import com.eagle.programmar.Python.Expressions.Python_Relational_Expression;
+import com.eagle.programmar.Python.Expressions.Python_VariableExpression;
 import com.eagle.programmar.Python.Statements.Python_StatementBlock.Python_MultilineStatement;
 import com.eagle.programmar.Python.Terminals.Python_Comment;
 import com.eagle.programmar.Python.Terminals.Python_ElseStartOfLine;
@@ -61,6 +64,35 @@ public class Python_IfStatement extends TokenSequence
 		public @S(50) @PYDENT Python_StatementBlock ifElseStatements;
 	}
 
+	// Added on the shane branch, Dec 2026: if __name__ == "__main__": with no elif or else
+	public boolean isMainGuard()
+	{
+		if ((ifElif != null && ifElif.isPresent() && ifElif.size() > 0) || (ifElse != null && ifElse.isPresent()))
+		{
+			return false;
+		}
+		if (!(condition.getWhich() instanceof Python_Relational_Expression)) return false;
+		Python_Relational_Expression rel = (Python_Relational_Expression) condition.getWhich();
+		if (!rel.operator.getWhich().toString().equals("==")) return false;
+		return (isName(rel.left) && isMain(rel.right)) || (isMain(rel.left) && isName(rel.right));
+	}
+
+	private static boolean isName(Python_Expression expr)
+	{
+		if (!(expr.getWhich() instanceof Python_VariableExpression)) return false;
+		Python_VariableExpression var = (Python_VariableExpression) expr.getWhich();
+		return (var.subscript == null || !var.subscript.isPresent()) &&
+				var.variable.var.getWhich().toString().equals("__name__");
+	}
+
+	private static boolean isMain(Python_Expression expr)
+	{
+		if (!(expr.getWhich() instanceof Python_Literals)) return false;
+		Python_Literals lits = (Python_Literals) expr.getWhich();
+		return lits.literals.size() == 1 && !lits.literals.first().isFormatted() &&
+				lits.literals.first().removeQuotes().equals("__main__");
+	}
+
 	@Override
 	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
 	{
@@ -87,7 +119,7 @@ public class Python_IfStatement extends TokenSequence
 			}
 		}
 
-		boolean cond1 = interpreter.getBoolValue(condition);
+		boolean cond1 = Python_Expression.isTrue(interpreter, condition);
 		_metrics.get(0).completedIf(cond1);
 		if (cond1)
 		{
@@ -101,7 +133,7 @@ public class Python_IfStatement extends TokenSequence
 			{
 				for (Python_IfElif elif : ifElif._elements)
 				{
-					boolean cond2 = interpreter.getBoolValue(elif.condition);
+					boolean cond2 = Python_Expression.isTrue(interpreter, elif.condition);
 					_metrics.get(seq).completedIf(cond2);
 					seq++;
 					if (cond2)
