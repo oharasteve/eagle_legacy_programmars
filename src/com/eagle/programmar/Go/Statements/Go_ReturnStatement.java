@@ -23,7 +23,7 @@ public class Go_ReturnStatement extends TokenSequence
 		implements AbstractStatement, EagleRunnableWithResult, EagleTransformableStatement
 {
 	public @S(10) @DOC("#Return_statements") Go_Keyword RETURN = new Go_Keyword("return");
-	public @S(20) Go_Expression expression;
+	public @S(20) @OPT Go_Expression expression;
 	public @S(30) Go_EOLN eoln;
 
 	@Override

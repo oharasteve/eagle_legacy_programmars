@@ -8,6 +8,7 @@ import com.eagle.programmar.Go.Expressions.Go_AmpersandExpression;
 import com.eagle.programmar.Go.Expressions.Go_AssignmentExpression;
 import com.eagle.programmar.Go.Expressions.Go_BracesExpression;
 import com.eagle.programmar.Go.Expressions.Go_BuiltIn;
+import com.eagle.programmar.Go.Expressions.Go_CompositeLiteral;
 import com.eagle.programmar.Go.Expressions.Go_Constructor;
 import com.eagle.programmar.Go.Expressions.Go_EmptyArrayExpression;
 import com.eagle.programmar.Go.Expressions.Go_EqualityExpression;
@@ -21,6 +22,7 @@ import com.eagle.programmar.Go.Expressions.Go_ParenthesizedExpression;
 import com.eagle.programmar.Go.Expressions.Go_PostIncrementExpression;
 import com.eagle.programmar.Go.Expressions.Go_PreIncrementExpression;
 import com.eagle.programmar.Go.Expressions.Go_RelationalExpression;
+import com.eagle.programmar.Go.Expressions.Go_SelectorExpression;
 import com.eagle.programmar.Go.Expressions.Go_StarExpression;
 import com.eagle.programmar.Go.Expressions.Go_SubscriptExpression;
 import com.eagle.programmar.Go.Expressions.Go_VariableExpression;
@@ -71,6 +73,7 @@ public class Go_Expression extends PrecedenceChooser implements AbstractExpressi
 	public @P(180) Go_Constructor constructor;
 	public @P(190) Go_BracesExpression bracesExpression;
 	public @P(200) Go_ParenthesizedExpression parenthesizedExpression;
+	public @P(205) Go_CompositeLiteral compositeLiteral;
 	public @P(210) Go_EmptyArrayExpression emptyArrayExpression;
 	public @P(220) Go_StarExpression starExpression;
 	public @P(230) Go_AmpersandExpression ampersandExpression;
@@ -79,6 +82,7 @@ public class Go_Expression extends PrecedenceChooser implements AbstractExpressi
 	// Binary expressions
 
 	public @P(1000) Go_SubscriptExpression subscriptExpression;
+	public @P(1005) Go_SelectorExpression selectorExpression;
 	public @P(1010) Go_MultiplicativeExpression multiplicativeExpression;
 	public @P(1020) Go_AdditiveExpression additiveExpression;
 	public @P(1030) Go_RelationalExpression relationalExpression;

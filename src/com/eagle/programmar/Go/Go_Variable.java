@@ -5,9 +5,13 @@ package com.eagle.programmar.Go;
 
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.math.EagleArray;
 import com.eagle.math.EagleValue;
+import com.eagle.programmar.Go.Functions.Go_Library;
+import com.eagle.programmar.Go.Statements.Go_Function;
 import com.eagle.programmar.Go.Symbols.Go_Identifier_Reference;
+import com.eagle.programmar.Go.Values.Go_FunctionValue;
+import com.eagle.programmar.Go.Values.Go_StructValue;
+import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.SeparatedList;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.punctuation.PunctuationLeftBracket;
@@ -32,13 +36,32 @@ public class Go_Variable extends TokenSequence implements EagleRunnable
 		Go_Identifier_Reference first = vars.first();
 		EagleValue value = interpreter.findSymbol(first.toString());
 
-		if (value.isArray())
+		// Added on the shane branch, Dec 2026: a function name used as a value, struct fields
+		// (a.b.c), and a subscript only when there is one
+		if (value == null)
 		{
-			EagleArray array = (EagleArray) value;
+			AbstractFunction fn = interpreter.findFunction(first.getValue());
+			if (!(fn instanceof Go_Function))
+			{
+				throw new RuntimeException("Undefined: " + first.getValue());
+			}
+			value = new Go_FunctionValue((Go_Function) fn);
+		}
+
+		for (int i = 1; i < vars.getPrimaryCount(); i++)
+		{
+			String field = vars.getPrimaryElement(i).getValue();
+			if (!(value instanceof Go_StructValue))
+			{
+				throw new RuntimeException("Unable to select ." + field + " from " + value);
+			}
+			value = ((Go_StructValue) value).getField(field);
+		}
+
+		if (subscript != null && subscript.isPresent())
+		{
 			int subscr = interpreter.getIntValue(subscript.expr);
-			EagleValue subval = array.getValue(subscr);
-			interpreter.pushEagleValue(subval);
-			return;
+			value = Go_Library.index(value, subscr);
 		}
 
 		interpreter.pushEagleValue(value);
