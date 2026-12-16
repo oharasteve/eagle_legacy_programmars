@@ -129,7 +129,16 @@ public class Python_Literal extends TerminalLiteralToken
 				Python_Literals lits = (Python_Literals) which1;
 				for (Python_Literal lit : lits.literals._elements)
 				{
-					sb.append(lit.removeQuotes());
+					String text = lit.getValue();
+					if (text.startsWith("f'") && text.endsWith("'"))
+					{
+						// Already an f-string, so splice it in
+						sb.append(text.substring(2, text.length() - 1));
+					}
+					else
+					{
+						sb.append(lit.removeQuotes());
+					}
 				}
 			}
 			else
