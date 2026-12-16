@@ -5,6 +5,7 @@ package com.eagle.programmar.Java.Expressions;
 
 import com.eagle.generate.AdditiveEnum;
 import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
@@ -96,6 +97,14 @@ public class Java_AdditiveExpression extends PrecedenceOperator
 		AbstractExpression leftExpr = transformer.transformExpression(generator, left);
 		AbstractExpression rightExpr = transformer.transformExpression(generator, right);
 		Oper2Types types = transformer.findOperator2Metric(operator);
+
+		// Shane branch, Dec 2026: "at " + (pos + 1) joins the text of a computed number
+		if (types != null && types._type1 == TypeEnum.STRING
+				&& (types._type2 == TypeEnum.INTEGER || types._type2 == TypeEnum.DOUBLE)
+				&& right.getWhich() instanceof Java_ParenthesizedExpression)
+		{
+			rightExpr = generator.newStringFunction(types._type2, rightExpr, this);
+		}
 
 		switch (operator.toString())
 		{

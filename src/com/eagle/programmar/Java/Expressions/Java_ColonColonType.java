@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.Java.Expressions;
 
+import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.Java.Java_Class;
@@ -16,8 +18,15 @@ import com.eagle.programmar.Java.Values.Java_MethodValue;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformableExpression;
+import com.eagle.transform.EagleTransformer;
 
-public class Java_ColonColonType extends PrimaryOperator implements EagleRunnable
+public class Java_ColonColonType extends PrimaryOperator
+		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) Java_Type left;
 	public @S(20) @NOSPACE Java_Punctuation colonColon = new Java_Punctuation("::");
@@ -28,6 +37,14 @@ public class Java_ColonColonType extends PrimaryOperator implements EagleRunnabl
 	public void interpret(EagleInterpreter interpreter)
 	{
 		interpreter.pushEagleValue(new Java_MethodValue(findMethod(interpreter)));
+	}
+
+	@Override
+	public AbstractExpression transformExpression(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		// The method's own name, used as a value
+		return generator.newVariableExpression(methodName(), SubscriptEnum.FIRST_IS_ZERO, null, this);
 	}
 
 	public Java_Method findMethod(EagleInterpreter interpreter)
