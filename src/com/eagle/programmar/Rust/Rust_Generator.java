@@ -57,6 +57,7 @@ import com.eagle.programmar.Rust.Functions.Rust_PrintlnFunction;
 import com.eagle.programmar.Rust.Functions.Rust_StartsWithMethod;
 import com.eagle.programmar.Rust.Functions.Rust_ToStringMethod;
 import com.eagle.programmar.Rust.Functions.Rust_TrimMethod;
+import com.eagle.programmar.Rust.Functions.Rust_UnwrapMethod;
 import com.eagle.programmar.Rust.Statements.Rust_Block_Statement;
 import com.eagle.programmar.Rust.Statements.Rust_BreakStatement;
 import com.eagle.programmar.Rust.Statements.Rust_ConstStatement;
@@ -711,6 +712,23 @@ public class Rust_Generator
 	public Rust_Expression newStringFunction(TypeEnum type, Rust_Expression expr, AbstractToken source)
 	{
 		return Rust_ToStringMethod.generateString(type, expr, source);
+	}
+
+	@Override
+	public Rust_Expression newIntegerFunction(Rust_Expression expr, AbstractToken source)
+	{
+		// i32::from_str_radix(&str,10).unwrap_or(0)
+		Rust_Identifier_Reference i32 = new Rust_Identifier_Reference();
+		i32.setValue("i32");
+		ArrayList<Rust_Expression> args = new ArrayList<Rust_Expression>();
+		ArrayList<TypeEnum> types = new ArrayList<TypeEnum>();
+		args.add(expr);
+		types.add(TypeEnum.STRING);
+		args.add(newNumberExpression("10", source));
+		types.add(TypeEnum.INTEGER);
+		Rust_Expression parse = Rust_FunctionCall.generateInvocation(i32, newVariable("from_str_radix"),
+				args, types, source);
+		return Rust_UnwrapMethod.generateUnwrap(parse, newNumberExpression("0", source), source);
 	}
 
 	@Override
