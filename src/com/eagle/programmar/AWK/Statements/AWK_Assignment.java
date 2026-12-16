@@ -32,15 +32,16 @@ public class AWK_Assignment extends TokenSequence
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		String key = variable.key(interpreter);
 		EagleValue val = interpreter.getEagleValue(expr);
 		String oper = equals.getValue();
 		if (!oper.equals("="))
 		{
 			// x += y is x = x + y
-			EagleValue var = variable.fetch(interpreter);
+			EagleValue var = variable.fetchAt(interpreter, key);
 			val = AWK_Value.arithmetic(oper.substring(0, oper.length() - 1), var, val);
 		}
-		variable.store(interpreter, variable, val);
+		variable.storeAt(interpreter, variable, key, val);
 	}
 
 	@Override

@@ -34,7 +34,7 @@ public class AWK_SubFunction extends PrimaryOperator implements EagleRunnable
 	}
 
 	// sub(re, repl, target) replaces the first match in target, gsub every match;
-	// in repl, & is the matched text, \& a literal & and \\ a backslash
+	// in repl, & is the matched text and \& a literal &
 	public static int substitute(EagleInterpreter interpreter, boolean global, AWK_ArgumentList argList)
 	{
 		int numArgs = (argList.more == null) ? 1 : argList.more.size() + 1;
@@ -97,24 +97,41 @@ public class AWK_SubFunction extends PrimaryOperator implements EagleRunnable
 		return count;
 	}
 
+	// As mawk reads it: n backslashes before & give n/2 backslashes, then a literal & if n is odd
+	// or the matched text if it is even; backslashes before anything else stay as they are
 	private static void appendReplacement(StringBuilder sb, String repl, String matched)
 	{
 		int nc = repl.length();
-		for (int i = 0; i < nc; i++)
+		int i = 0;
+		while (i < nc)
 		{
 			char ch = repl.charAt(i);
-			if (ch == '\\' && i + 1 < nc && (repl.charAt(i + 1) == '&' || repl.charAt(i + 1) == '\\'))
+			if (ch == '\\')
 			{
-				sb.append(repl.charAt(i + 1));
-				i++;
+				int j = i;
+				while (j < nc && repl.charAt(j) == '\\') j++;
+				int n = j - i;
+				if (j < nc && repl.charAt(j) == '&')
+				{
+					for (int k = 0; k < n / 2; k++) sb.append('\\');
+					sb.append((n % 2 == 1) ? "&" : matched);
+					i = j + 1;
+				}
+				else
+				{
+					sb.append(repl, i, j);
+					i = j;
+				}
 			}
 			else if (ch == '&')
 			{
 				sb.append(matched);
+				i++;
 			}
 			else
 			{
 				sb.append(ch);
+				i++;
 			}
 		}
 	}

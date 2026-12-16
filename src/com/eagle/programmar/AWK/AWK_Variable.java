@@ -59,13 +59,24 @@ public class AWK_Variable extends TokenSequence
 		return true;
 	}
 
+	// The subscript as a string, or null for a plain variable; evaluated once for a[i++] += 1
+	public String key(EagleInterpreter interpreter)
+	{
+		if (!hasSubscript()) return null;
+		return AWK_Value.subscript(interpreter.getEagleValue(subscripts.first().expr));
+	}
+
 	// The value of the variable, or of the array element; referring to an element creates it
 	public EagleValue fetch(EagleInterpreter interpreter)
 	{
-		if (hasSubscript())
+		return fetchAt(interpreter, key(interpreter));
+	}
+
+	public EagleValue fetchAt(EagleInterpreter interpreter, String key)
+	{
+		if (key != null)
 		{
 			AWK_Array array = arrayFor(interpreter, this);
-			String key = AWK_Value.subscript(interpreter.getEagleValue(subscripts.first().expr));
 			EagleValue elt = array.get(key);
 			if (elt == null)
 			{
@@ -135,6 +146,11 @@ public class AWK_Variable extends TokenSequence
 	// Assign to the variable, or to the array element; token is where the metrics record it
 	public void store(EagleInterpreter interpreter, AbstractToken token, EagleValue value)
 	{
+		storeAt(interpreter, token, key(interpreter), value);
+	}
+
+	public void storeAt(EagleInterpreter interpreter, AbstractToken token, String key, EagleValue value)
+	{
 		EagleValue val = value;
 		if (val instanceof AWK_Uninitialized)
 		{
@@ -149,11 +165,9 @@ public class AWK_Variable extends TokenSequence
 			throw new RuntimeException("Cannot assign an array to " + this);
 		}
 
-		if (hasSubscript())
+		if (key != null)
 		{
-			AWK_Array array = arrayFor(interpreter, token);
-			String key = AWK_Value.subscript(interpreter.getEagleValue(subscripts.first().expr));
-			array.put(key, val);
+			arrayFor(interpreter, token).put(key, val);
 			return;
 		}
 		if (AWK_Value.isArray(lookup(interpreter)))

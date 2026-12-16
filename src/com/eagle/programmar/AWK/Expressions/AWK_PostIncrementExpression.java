@@ -31,7 +31,8 @@ public class AWK_PostIncrementExpression extends PrimaryOperator
 	public void interpret(EagleInterpreter interpreter)
 	{
 		// The value is the number before the change
-		EagleValue prev = AWK_Value.number(AWK_Value.toNumber(var.fetch(interpreter)));
+		String key = var.key(interpreter);
+		EagleValue prev = AWK_Value.number(AWK_Value.toNumber(var.fetchAt(interpreter, key)));
 		EagleValue curr;
 		switch (operator.getValue())
 		{
@@ -44,7 +45,7 @@ public class AWK_PostIncrementExpression extends PrimaryOperator
 		default:
 			throw new RuntimeException("Unexpected operator: " + operator);
 		}
-		var.store(interpreter, var, curr);
+		var.storeAt(interpreter, var, key, curr);
 		interpreter.pushEagleValue(prev);
 	}
 

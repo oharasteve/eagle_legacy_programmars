@@ -28,13 +28,14 @@ public class AWK_AssignmentExpression extends PrecedenceOperator implements Eagl
 		}
 
 		AWK_Variable variable = ((AWK_VariableExpression) var.getWhich()).variable;
+		String key = variable.key(interpreter);
 		EagleValue val = interpreter.getEagleValue(expr);
 		String oper = equals.getValue();
 		if (!oper.equals("="))
 		{
-			val = AWK_Value.arithmetic(oper.substring(0, oper.length() - 1), variable.fetch(interpreter), val);
+			val = AWK_Value.arithmetic(oper.substring(0, oper.length() - 1), variable.fetchAt(interpreter, key), val);
 		}
-		variable.store(interpreter, var, val);
+		variable.storeAt(interpreter, var, key, val);
 
 		// The value of an assignment is the value assigned
 		interpreter.pushEagleValue(val);

@@ -29,8 +29,9 @@ public class AWK_PreIncrementExpression extends PrimaryOperator implements Eagle
 		// The value is the number after the change
 		AWK_Variable var = ((AWK_VariableExpression) expr.getWhich()).variable;
 		String oper = operator.getValue().equals("++") ? "+" : "-";
-		EagleValue curr = AWK_Value.arithmetic(oper, var.fetch(interpreter), new EagleInteger(1));
-		var.store(interpreter, var, curr);
+		String key = var.key(interpreter);
+		EagleValue curr = AWK_Value.arithmetic(oper, var.fetchAt(interpreter, key), new EagleInteger(1));
+		var.storeAt(interpreter, var, key, curr);
 		interpreter.pushEagleValue(curr);
 	}
 }
