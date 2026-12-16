@@ -91,6 +91,10 @@ public class Rust_Type extends TokenChooser implements AbstractType
 		public @S(60) @NOSPACE PunctuationRightBracket rightBracket;
 	}
 
+	// Added on the shane branch, Dec 2026: (T1, T2) and fn(T) -> R, for the generator
+	public @CHOICE Rust_TupleType XXtupleType;
+	public @CHOICE Rust_FnPointerType XXfnPointerType;
+
 //	public static class Rust_GenericType extends TokenSequence
 //	{
 //		public @S(10) Rust_Punctuation lessThan = new Rust_Punctuation('<');
@@ -189,6 +193,19 @@ public class Rust_Type extends TokenChooser implements AbstractType
 		prim.setPresent(true);
 		array.subType = new Rust_Type();
 		array.subType.setWhich(prim);
+
+		Rust_Type newType = new Rust_Type();
+		newType.setWhich(array);
+		return newType;
+	}
+
+	// Added on the shane branch, Dec 2026: &'static [T] for any element type (transformTypeArray is strings only)
+	public static Rust_Type transformTypeArrayOf(Rust_Type elementType)
+	{
+		Rust_TypeArray array = new Rust_TypeArray();
+		array.leftBracket = new PunctuationLeftBracket();
+		array.rightBracket = new PunctuationRightBracket();
+		array.subType = elementType;
 
 		Rust_Type newType = new Rust_Type();
 		newType.setWhich(array);

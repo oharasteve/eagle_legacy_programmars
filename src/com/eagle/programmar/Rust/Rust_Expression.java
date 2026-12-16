@@ -14,6 +14,7 @@ import com.eagle.programmar.Rust.Expressions.Rust_ClassCreationExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_ExpressionArray;
 import com.eagle.programmar.Rust.Expressions.Rust_LogicalAndExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_LogicalOrExpression;
+import com.eagle.programmar.Rust.Expressions.Rust_MethodCall;
 import com.eagle.programmar.Rust.Expressions.Rust_FunctionCall;
 import com.eagle.programmar.Rust.Expressions.Rust_IfExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_Closure;
@@ -136,4 +137,5 @@ public class Rust_Expression extends PrecedenceChooser implements AbstractExpres
 	public @P(1210) Rust_RangeExpression rangeExpression;
 	public @P(1220) Rust_AsExpression asExpression;
 	public @P(1230) Rust_AssignmentExpression asgExpression;
+	public @P(1240) Rust_MethodCall methodCall; // Added on the shane branch, Dec 2026: for the generator
 }

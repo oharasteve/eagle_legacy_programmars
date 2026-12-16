@@ -147,7 +147,7 @@ public class Rust_AdditiveExpression extends PrecedenceOperator
 
 		if (stringy)
 		{
-			return sharedAppend(add, source);
+			return sharedAppend(add, types, source);
 		}
 		
 		add.setTransformationSource(source);
@@ -162,10 +162,10 @@ public class Rust_AdditiveExpression extends PrecedenceOperator
 		add.left = leftExpr;
 		add.operator.setValue("+");
 		add.right = rightExpr;
-		return sharedAppend(add, source);
+		return sharedAppend(add, null, source);
 	}	
 	
-	private static Rust_Expression sharedAppend(Rust_AdditiveExpression add, AbstractToken source)
+	private static Rust_Expression sharedAppend(Rust_AdditiveExpression add, Oper2Types types, AbstractToken source)
 	{
 		// Force String's on both sides of the + operator
 		AbstractToken leftWhich = add.left.getWhich();
@@ -197,6 +197,18 @@ public class Rust_AdditiveExpression extends PrecedenceOperator
 			// "n=" + 5: a String takes only a &str on the right
 			add.right = Rust_ToStringMethod.generateString(TypeEnum.OTHER, add.right, null);
 			add.right = Rust_BorrowExpression.generateBorrow(add.right, add.right);
+		}
+		else if (rightWhich instanceof Rust_FunctionCall && types != null)
+		{
+			// Added on the shane branch, Dec 2026: s + f(x), where f returns a String (or a number)
+			if (types._type2 == TypeEnum.INTEGER || types._type2 == TypeEnum.DOUBLE)
+			{
+				add.right = Rust_ToStringMethod.generateString(TypeEnum.OTHER, add.right, null);
+			}
+			if (types._type2 == TypeEnum.STRING || types._type2 == TypeEnum.INTEGER || types._type2 == TypeEnum.DOUBLE)
+			{
+				add.right = Rust_BorrowExpression.generateBorrow(add.right, add.right);
+			}
 		}
 
 		add.setTransformationSource(source);

@@ -823,4 +823,50 @@ public class CSharp_Generator extends EagleGenerator<CSharp_Statement, CSharp_Ex
 	{
 		throw new RuntimeException("The CSharp_Generator has no word for a function type yet");
 	}
+
+	// ================ ModernGenerator, added on the shane branch, Dec 2026, for C#'s tuples ================
+
+	@Override
+	public CSharp_Type newTupleType(ArrayList<CSharp_Type> elements, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a tuple type");
+	}
+
+	@Override
+	public CSharp_Type newArrayType(CSharp_Type element, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: an array type");
+	}
+
+	@Override
+	public CSharp_Type newFunctionPointerType(ArrayList<CSharp_Type> params, CSharp_Type returns, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a function pointer type");
+	}
+
+	@Override
+	public CSharp_Expression newTupleExpression(ArrayList<CSharp_Expression> elements, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a tuple");
+	}
+
+	@Override
+	public CSharp_Statement newForEachStatement(ArrayList<String> names, CSharp_Expression collection,
+			ArrayList<CSharp_Statement> body, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a for each loop");
+	}
+
+	@Override
+	public CSharp_Expression newTrimSideFunction(CSharp_Expression expr, boolean atStart, String chars, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: TrimStart and TrimEnd");
+	}
+
+	@Override
+	public CSharp_Expression newCompareOrdinal(CSharp_Expression strA, CSharp_Expression indexA, CSharp_Expression strB, CSharp_Expression indexB,
+			CSharp_Expression length, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: an ordinal comparison of two substrings");
+	}
 }

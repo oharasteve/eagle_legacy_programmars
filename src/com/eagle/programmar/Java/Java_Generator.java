@@ -832,4 +832,50 @@ public class Java_Generator
 	{
 		throw new RuntimeException("The Java_Generator has no word for a function type yet");
 	}
+
+	// ================ ModernGenerator, added on the shane branch, Dec 2026, for C#'s tuples ================
+
+	@Override
+	public Java_Type newTupleType(ArrayList<Java_Type> elements, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a tuple type");
+	}
+
+	@Override
+	public Java_Type newArrayType(Java_Type element, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: an array type");
+	}
+
+	@Override
+	public Java_Type newFunctionPointerType(ArrayList<Java_Type> params, Java_Type returns, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a function pointer type");
+	}
+
+	@Override
+	public Java_Expression newTupleExpression(ArrayList<Java_Expression> elements, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a tuple");
+	}
+
+	@Override
+	public Java_Statement newForEachStatement(ArrayList<String> names, Java_Expression collection,
+			ArrayList<Java_Statement> body, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a for each loop");
+	}
+
+	@Override
+	public Java_Expression newTrimSideFunction(Java_Expression expr, boolean atStart, String chars, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: TrimStart and TrimEnd");
+	}
+
+	@Override
+	public Java_Expression newCompareOrdinal(Java_Expression strA, Java_Expression indexA, Java_Expression strB, Java_Expression indexB,
+			Java_Expression length, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: an ordinal comparison of two substrings");
+	}
 }

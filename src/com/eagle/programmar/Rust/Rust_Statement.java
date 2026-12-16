@@ -8,6 +8,7 @@ import com.eagle.programmar.Rust.Statements.Rust_BreakStatement;
 import com.eagle.programmar.Rust.Statements.Rust_ConstStatement;
 import com.eagle.programmar.Rust.Statements.Rust_ExitStatement;
 import com.eagle.programmar.Rust.Statements.Rust_ExpressionStatement;
+import com.eagle.programmar.Rust.Statements.Rust_ForEachStatement;
 import com.eagle.programmar.Rust.Statements.Rust_ForStatement;
 import com.eagle.programmar.Rust.Statements.Rust_FunctionCallStatement;
 import com.eagle.programmar.Rust.Statements.Rust_IfStatement;
@@ -30,6 +31,7 @@ public class Rust_Statement extends TokenChooser implements AbstractStatement
 	public @CHOICE Rust_ExitStatement XXexitStatement;
 	public @CHOICE Rust_IfStatement XXifStatement;
 	public @CHOICE Rust_ForStatement XXforStatement;
+	public @CHOICE Rust_ForEachStatement XXforEachStatement; // Added on the shane branch, Dec 2026
 	public @CHOICE Rust_LetStatement XXletStatement;
 	public @CHOICE Rust_MatchStatement XXmatchStatement;
 	public @CHOICE Rust_Pragma XXpragma;

@@ -823,4 +823,50 @@ public class Python_Generator
 	{
 		throw new RuntimeException("The Python_Generator has no word for a function type yet");
 	}
+
+	// ================ ModernGenerator, added on the shane branch, Dec 2026, for C#'s tuples ================
+
+	@Override
+	public Python_Type newTupleType(ArrayList<Python_Type> elements, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a tuple type");
+	}
+
+	@Override
+	public Python_Type newArrayType(Python_Type element, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: an array type");
+	}
+
+	@Override
+	public Python_Type newFunctionPointerType(ArrayList<Python_Type> params, Python_Type returns, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a function pointer type");
+	}
+
+	@Override
+	public Python_Expression newTupleExpression(ArrayList<Python_Expression> elements, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a tuple");
+	}
+
+	@Override
+	public Python_ComplexStatement newForEachStatement(ArrayList<String> names, Python_Expression collection,
+			ArrayList<Python_ComplexStatement> body, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: a for each loop");
+	}
+
+	@Override
+	public Python_Expression newTrimSideFunction(Python_Expression expr, boolean atStart, String chars, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: TrimStart and TrimEnd");
+	}
+
+	@Override
+	public Python_Expression newCompareOrdinal(Python_Expression strA, Python_Expression indexA, Python_Expression strB, Python_Expression indexB,
+			Python_Expression length, AbstractToken source)
+	{
+		throw new RuntimeException("Need to implement: an ordinal comparison of two substrings");
+	}
 }
