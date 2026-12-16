@@ -57,6 +57,11 @@ public final class JsBuiltins
 
 		JsObject math = new JsObject();
 		math.set("floor", fn("floor", (in, t, args) -> JsValues.num(Math.floor(n(args, 0)))));
+		math.set("trunc", fn("trunc", (in, t, args) -> { double d = n(args, 0); return JsValues.num(d < 0 ? Math.ceil(d) : Math.floor(d)); }));
+		math.set("sign", fn("sign", (in, t, args) -> JsValues.num(Math.signum(n(args, 0)))));
+		math.set("log", fn("log", (in, t, args) -> JsValues.num(Math.log(n(args, 0)))));
+		math.set("log10", fn("log10", (in, t, args) -> JsValues.num(Math.log10(n(args, 0)))));
+		math.set("exp", fn("exp", (in, t, args) -> JsValues.num(Math.exp(n(args, 0)))));
 		math.set("ceil", fn("ceil", (in, t, args) -> JsValues.num(Math.ceil(n(args, 0)))));
 		math.set("round", fn("round", (in, t, args) -> JsValues.num(Math.round(n(args, 0)))));
 		math.set("abs", fn("abs", (in, t, args) -> JsValues.num(Math.abs(n(args, 0)))));
