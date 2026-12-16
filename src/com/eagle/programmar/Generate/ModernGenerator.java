@@ -46,4 +46,49 @@ public interface ModernGenerator<Stmt extends AbstractStatement, Expr extends Ab
 		}
 		throw new RuntimeException("The " + generator.getClass().getSimpleName() + " has no word for " + construct + " yet");
 	}
+
+	// Added on the shane branch, Dec 2026: the words ordinary JavaScript needed beyond the author's
+	// samples. Each stops by name in a generator that does not speak it yet.
+
+	/** for (const x of items) or for (const [a, b] of items): one name, or several taken apart from each item. */
+	default Stmt newForEachStatement(java.util.ArrayList<String> names, Expr collection,
+			java.util.ArrayList<Stmt> actions, AbstractToken source)
+	{
+		throw noWord("a for-each loop");
+	}
+
+	/** [[a, b], [c, d]] whose columns hold different types: an array, by value, of tuples (a, b), (c, d). */
+	default Expr newTupleArray(java.util.ArrayList<java.util.ArrayList<Expr>> rows, AbstractToken source)
+	{
+		throw noWord("an array of tuples");
+	}
+
+	/** A named function used as a value rather than called; its parameter types and result (null: none). */
+	default Expr newFunctionReference(String name, java.util.ArrayList<Type> params, Type returns, AbstractToken source)
+	{
+		throw noWord("a function used as a value");
+	}
+
+	/** A variable whose type the target infers from its initial value. */
+	default Stmt newInferredDeclaration(String name, Expr initial, AbstractToken source)
+	{
+		throw noWord("a declaration with an inferred type");
+	}
+
+	/** The string without white space at its end (JavaScript trimEnd), as a new string. */
+	default Expr newTrimEndFunction(Expr expr, AbstractToken source)
+	{
+		throw noWord("trimming the end of a string");
+	}
+
+	/** Whether a number has no fractional part (JavaScript Number.isInteger). */
+	default Expr newIsIntegerFunction(Expr expr, AbstractToken source)
+	{
+		throw noWord("testing a number for a whole value");
+	}
+
+	private RuntimeException noWord(String construct)
+	{
+		return new RuntimeException("The " + getClass().getSimpleName() + " has no word for " + construct + " yet");
+	}
 }
