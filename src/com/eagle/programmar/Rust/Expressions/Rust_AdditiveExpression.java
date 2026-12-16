@@ -192,6 +192,11 @@ public class Rust_AdditiveExpression extends PrecedenceOperator
 		{
 			add.right = Rust_BorrowExpression.generateBorrow(add.right, add.right);
 		}
+		else if (rightWhich instanceof Rust_FunctionCall)
+		{
+			// Added on the shane branch, Dec 2026: f(x) + g(y), each returning a String
+			add.right = Rust_BorrowExpression.generateBorrow(add.right, add.right);
+		}
 		else if (rightWhich instanceof Rust_Number)
 		{
 			// "n=" + 5: a String takes only a &str on the right
