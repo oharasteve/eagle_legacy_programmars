@@ -18,7 +18,7 @@ public class TCL_Variable extends TokenSequence implements EagleRunnable
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		EagleValue value = interpreter.findSymbol(id.toString());
+		EagleValue value = TCL_Frame.getVariable(interpreter, id.toString());
 		interpreter.pushEagleValue(value);
 	}
 }

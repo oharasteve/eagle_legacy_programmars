@@ -9,7 +9,9 @@ import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleInteger;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_Frame;
 import com.eagle.programmar.TCL.TCL_Variable;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.TokenSequence;
@@ -36,10 +38,17 @@ public class TCL_IncrStatement extends TokenSequence
 			x = interpreter.getIntValue(amount);
 		}
 
-		int prev = interpreter.getIntValue(var);
+		// An unset variable starts at zero
+		int prev = 0;
+		EagleValue old = TCL_Frame.findVariable(interpreter, var.id.getValue());
+		if (old != null)
+		{
+			prev = old.forceIntegerValue();
+		}
 		int newV = prev + x;
 		EagleInteger val = new EagleInteger(newV);
-		interpreter.setSymbol(var, var.id.getValue(), val);
+		TCL_Frame.setVariable(interpreter, var, var.id.getValue(), val);
+		TCL_Frame.setResult(interpreter, val);
 	}
 
 	public AbstractExpression transformExpression(EagleTransformer transformer,

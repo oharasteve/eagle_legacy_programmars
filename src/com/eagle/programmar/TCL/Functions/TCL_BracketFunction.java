@@ -13,8 +13,6 @@ import com.eagle.math.EagleValue;
 import com.eagle.programmar.TCL.TCL_Expression;
 import com.eagle.programmar.TCL.TCL_Procedure;
 import com.eagle.programmar.TCL.Symbols.TCL_Function_Reference;
-import com.eagle.programmar.TCL.Symbols.TCL_Variable_Definition;
-import com.eagle.scope.EagleScope;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenList;
@@ -48,51 +46,16 @@ public class TCL_BracketFunction extends PrimaryOperator
 		}
 		TCL_Procedure proc = (TCL_Procedure) fn;
 
-		// Make sure the function args match up
-		int argCount = 0;
+		ArrayList<EagleValue> args = new ArrayList<EagleValue>();
 		if (callArguments != null && callArguments.isPresent())
 		{
-			argCount = callArguments.size();
-		}
-		int paramCount = proc.vars.size();
-		if (argCount != paramCount)
-		{
-			throw new RuntimeException(
-					"Function " + name + " expects #args = " + paramCount + ", but was given " + argCount);
+			for (TCL_Expression expr : callArguments._elements)
+			{
+				args.add(interpreter.getEagleValue(expr));
+			}
 		}
 
-		// Now assign all the parameters
-		ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
-		for (int i = 0; i < argCount; i++)
-		{
-			TCL_Expression expr = callArguments._elements.get(i);
-			TCL_Variable_Definition param = proc.vars._elements.get(i);
-
-			EagleValue val = interpreter.getEagleValue(expr);
-
-			// Make sure Scope is in the CALLED function, not the CALLER
-			EagleScope saveScope = interpreter._symbolTable.getScope();
-			interpreter._symbolTable.setScope(proc.getScope());
-			interpreter.setSymbol(param, param.getValue(), val);
-			interpreter._symbolTable.setScope(saveScope);
-
-			argTypes.add(val.getType());
-		}
-
-		// Prepare to evaluate the method
-		long startTime = System.nanoTime();
-
-		// And transfer control to the method
-		interpreter.callingFunction(name, proc);
-		interpreter.tryToInterpret(proc.body);
-
-		// The result was already put on the runtime stack
-		long elapsedTime = System.nanoTime() - startTime;
-		proc._callMetrics.addCallFrom(this, elapsedTime);
-		proc._argumentsMetrics.calledWith(argTypes);
-
-		// Now remove all those parameters
-		interpreter.completedFunction(name, proc);
+		proc.call(interpreter, args, this);
 	}
 
 	@Override

@@ -11,6 +11,8 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleString;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_Frame;
+import com.eagle.programmar.TCL.TCL_List;
 import com.eagle.programmar.TCL.TCL_Variable;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.TokenSequence;
@@ -31,10 +33,17 @@ public class TCL_AppendStatement extends TokenSequence
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		EagleValue oldValue = interpreter.findSymbol(var.id.getValue());
-		String val = interpreter.getStrValue(expr);
-		EagleString newValue = new EagleString(oldValue.forceStringValue() + val);
-		interpreter.setSymbol(var, var.id.getValue(), newValue);
+		// An unset variable starts empty
+		String oldStr = "";
+		EagleValue oldValue = TCL_Frame.findVariable(interpreter, var.id.getValue());
+		if (oldValue != null)
+		{
+			oldStr = TCL_List.toStr(oldValue);
+		}
+		String val = TCL_List.toStr(interpreter.getEagleValue(expr));
+		EagleString newValue = new EagleString(oldStr + val);
+		TCL_Frame.setVariable(interpreter, var, var.id.getValue(), newValue);
+		TCL_Frame.setResult(interpreter, newValue);
 	}
 
 	@Override

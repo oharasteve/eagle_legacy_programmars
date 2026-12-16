@@ -10,6 +10,7 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_Frame;
 import com.eagle.programmar.TCL.TCL_Variable;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.TokenSequence;
@@ -31,7 +32,8 @@ public class TCL_SetStatement extends TokenSequence
 	public void interpret(EagleInterpreter interpreter)
 	{
 		EagleValue val = interpreter.getEagleValue(expr);
-		interpreter.setSymbol(var, var.id.getValue(), val);
+		TCL_Frame.setVariable(interpreter, var, var.id.getValue(), val);
+		TCL_Frame.setResult(interpreter, val);
 	}
 
 	public AbstractExpression transformExpression(EagleTransformer transformer,

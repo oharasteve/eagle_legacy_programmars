@@ -10,6 +10,7 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult;
 import com.eagle.programmar.TCL.TCL_Element;
 import com.eagle.programmar.TCL.TCL_Element.TCL_Statement;
+import com.eagle.programmar.TCL.TCL_Frame;
 import com.eagle.programmar.TCL.TCL_Variable;
 import com.eagle.programmar.TCL.Terminals.TCL_EndOfLine;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
@@ -43,7 +44,17 @@ public class TCL_BlockStatement extends TokenSequence
 	@Override
 	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
 	{
+		if (globals != null && globals.isPresent())
+		{
+			for (TCL_Variable var : globals.vars._elements)
+			{
+				TCL_Frame.linkVariable(interpreter, var.id.getValue(), var.id.getValue(),
+						TCL_Frame.globalScope(interpreter));
+			}
+		}
+
 		Eagle_Statement_Result result = Eagle_Statement_Result.NORMAL;
+		if (statements == null || !statements.isPresent()) return result;
 		for (TCL_Element element : statements._elements)
 		{
 			result = interpreter.tryToInterpret(element);

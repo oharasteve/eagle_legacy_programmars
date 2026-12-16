@@ -71,6 +71,7 @@ public class TCL_Element extends TokenSequence
 		for (int i = 0; i < statements.getPrimaryCount(); i++)
 		{
 			TCL_Statement stmt = statements.getPrimaryElement(i);
+			TCL_Frame.setResult(interpreter, null);	// Most commands have an empty result
 			result = interpreter.tryToInterpret(stmt);
 			if (result != Eagle_Statement_Result.NORMAL) break;
 		}
