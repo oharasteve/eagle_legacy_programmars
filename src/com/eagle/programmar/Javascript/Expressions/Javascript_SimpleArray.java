@@ -11,6 +11,7 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleArray;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.Javascript.Javascript_Expression;
+import com.eagle.programmar.Javascript.Runtime.JsValues;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
@@ -41,18 +42,38 @@ public class Javascript_SimpleArray extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		// A missing element is a hole (undefined); one comma at the end adds nothing.
 		EagleArray array = new EagleArray();
-		if (expr != null && expr.isPresent())
+		ArrayList<Javascript_Expression> slots = elementSlots();
+		for (Javascript_Expression slot : slots)
 		{
-			EagleValue val = interpreter.getEagleValue(expr);
+			EagleValue val = slot == null ? JsValues.undefined() : interpreter.getEagleValue(slot);
 			array.addValue(val);
-			for (Javascript_MoreArray nxt : more._elements)
-			{
-				val = interpreter.getEagleValue(nxt.expr);
-				array.addValue(val);
-			}
 		}
 		interpreter.pushEagleValue(array);
+	}
+
+	/** The elements in order, null for a hole; the empty slot after a trailing comma is dropped. */
+	private ArrayList<Javascript_Expression> elementSlots()
+	{
+		ArrayList<Javascript_Expression> slots = new ArrayList<Javascript_Expression>();
+		boolean hasMore = more != null && !more._elements.isEmpty();
+		if (!hasMore && !present(expr)) return slots;
+		slots.add(present(expr) ? expr : null);
+		if (hasMore)
+		{
+			for (Javascript_MoreArray nxt : more._elements)
+			{
+				slots.add(present(nxt.expr) ? nxt.expr : null);
+			}
+			if (slots.get(slots.size() - 1) == null) slots.remove(slots.size() - 1);
+		}
+		return slots;
+	}
+
+	private static boolean present(Javascript_Expression e)
+	{
+		return e != null && e.isPresent();
 	}
 
 	@Override
@@ -60,12 +81,10 @@ public class Javascript_SimpleArray extends PrimaryOperator
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
 		ArrayList<AbstractExpression> exprs = new ArrayList<AbstractExpression>();
-		AbstractExpression newExpr1 = transformer.transformExpression(generator, expr);
-		exprs.add(newExpr1);
-		for (Javascript_MoreArray next : more._elements)
+		for (Javascript_Expression slot : elementSlots())
 		{
-			AbstractExpression newExpr2 = transformer.transformExpression(generator, next.expr);
-			exprs.add(newExpr2);
+			AbstractExpression newExpr = transformer.transformExpression(generator, slot);
+			exprs.add(newExpr);
 		}
 		return generator.newArrayExpression(exprs, this);
 	}
