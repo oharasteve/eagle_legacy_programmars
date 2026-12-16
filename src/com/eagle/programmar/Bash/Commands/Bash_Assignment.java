@@ -6,6 +6,7 @@ package com.eagle.programmar.Bash.Commands;
 import com.eagle.generate.AssignmentEnum;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.SubscriptEnum;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
@@ -14,7 +15,9 @@ import com.eagle.programmar.Bash.Bash_Program;
 import com.eagle.programmar.Bash.Bash_Variable;
 import com.eagle.programmar.Bash.Terminals.Bash_Filename;
 import com.eagle.programmar.Bash.Terminals.Bash_Keyword;
+import com.eagle.programmar.Bash.Terminals.Bash_Number;
 import com.eagle.programmar.Bash.Terminals.Bash_PunctuationChoice;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -59,16 +62,37 @@ public class Bash_Assignment extends TokenSequence
 		}
 	}
 
+	// Shared with 'export': a Bash word is a string, so x=0 stores "0" when x holds strings
+	public static AbstractStatement transformAssignment(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			Bash_Variable variable, Bash_Expression expr, AbstractToken source)
+	{
+		String name = variable.id.getValue();
+		if (Bash_Program.isTrueOrFalse(name))
+		{
+			return null; // Sorry, cannot redefine true or false
+		}
+
+		AbstractExpression value;
+		TypeEnum varType = Bash_Program.findVariableType(transformer, source, name);
+		if (varType == TypeEnum.STRING && expr.getWhich() instanceof Bash_Number)
+		{
+			value = generator.newLiteralExpression(((Bash_Number) expr.getWhich()).getValue(), expr);
+		}
+		else
+		{
+			value = transformer.transformExpression(generator, expr);
+		}
+
+		AbstractExpression asgExpr = generator.newAssignmentExpression(Bash_Program.targetName(name),
+				SubscriptEnum.FIRST_IS_ZERO, null, AssignmentEnum.EQUALS, value, source);
+		return generator.newExpressionStatement(asgExpr, source);
+	}
+
 	@Override
 	public AbstractStatement transformStatement(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
-		String name = variable.id.getValue();
-		if (!Bash_Program.isDeclaredVariable(name))
-		{
-			// Sorry, cannot redefine true or false
-			return null;
-		}
 		if (!(what.getWhich() instanceof Bash_Expression))
 		{
 			throw new RuntimeException("Unexpected assignment variable: " + what.getWhich());
@@ -77,10 +101,6 @@ public class Bash_Assignment extends TokenSequence
 		{
 			throw new RuntimeException("Unexpected assignment operator: " + equals.getValue());
 		}
-
-		AbstractExpression value = transformer.transformExpression(generator, (Bash_Expression) what.getWhich());
-		AbstractExpression asgExpr = generator.newAssignmentExpression(name,
-				SubscriptEnum.FIRST_IS_ZERO, null, AssignmentEnum.EQUALS, value, this);
-		return generator.newExpressionStatement(asgExpr, this);
+		return transformAssignment(transformer, generator, variable, (Bash_Expression) what.getWhich(), this);
 	}
 }

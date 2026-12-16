@@ -3,12 +3,17 @@
 
 package com.eagle.programmar.Bash.Commands;
 
+import java.util.ArrayList;
+
+import com.eagle.generate.AssignmentEnum;
 import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.SubscriptEnum;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.programmar.Bash.Bash_Expression;
+import com.eagle.programmar.Bash.Bash_Program;
 import com.eagle.programmar.Bash.Commands.Bash_Function.Bash_Function_Explicit;
 import com.eagle.programmar.Bash.Terminals.Bash_Argument;
 import com.eagle.programmar.Bash.Terminals.Bash_Keyword;
@@ -125,6 +130,22 @@ public class Bash_EchoCommand extends TokenSequence
 		else
 		{
 			throw new RuntimeException("Unexpected echo value: " + what.getWhich());
+		}
+
+		// In a function, the output goes to a string that $(...) can capture
+		if (Bash_Function_Explicit.findFunction(this) != null)
+		{
+			ArrayList<AbstractExpression> pieces = new ArrayList<AbstractExpression>();
+			pieces.add(generator.newVariableExpression(Bash_Program.STDOUT, SubscriptEnum.FIRST_IS_ZERO, null, this));
+			pieces.add(line);
+			if (hasNewLine())
+			{
+				pieces.add(generator.newLiteralExpression("\\n", this));
+			}
+			AbstractExpression output = generator.newConcatExpression(pieces, this);
+			AbstractExpression asgExpr = generator.newAssignmentExpression(Bash_Program.STDOUT,
+					SubscriptEnum.FIRST_IS_ZERO, null, AssignmentEnum.EQUALS, output, this);
+			return generator.newExpressionStatement(asgExpr, this);
 		}
 		return generator.newPrintStatement1(line, TypeEnum.STRING, hasNewLine(), false, this);
 	}

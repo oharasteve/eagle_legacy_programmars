@@ -12,6 +12,7 @@ import com.eagle.metrics.IfCondMetrics;
 import com.eagle.programmar.Bash.Bash_Condition;
 import com.eagle.programmar.Bash.Bash_Element;
 import com.eagle.programmar.Bash.Bash_EndOfLine;
+import com.eagle.programmar.Bash.Commands.Bash_Function.Bash_Function_Explicit;
 import com.eagle.programmar.Bash.Terminals.Bash_Keyword;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
@@ -128,6 +129,22 @@ public class Bash_IfStatement extends TokenSequence
 		}
 
 		return result;
+	}
+
+	// Does every branch end with 'return'?
+	public boolean alwaysReturns()
+	{
+		if (elseBlock == null || !elseBlock.isPresent()) return false;
+		if (!Bash_Function_Explicit.endsWithReturn(statements)) return false;
+		if (!Bash_Function_Explicit.endsWithReturn(elseBlock.statements)) return false;
+		if (elseIfBlock != null)
+		{
+			for (Bash_If_Elif elif : elseIfBlock._elements)
+			{
+				if (!Bash_Function_Explicit.endsWithReturn(elif.statements)) return false;
+			}
+		}
+		return true;
 	}
 
 	@Override

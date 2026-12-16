@@ -5,6 +5,7 @@ package com.eagle.programmar.Bash.Commands;
 
 import java.util.ArrayList;
 
+import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
@@ -18,11 +19,20 @@ import com.eagle.programmar.Bash.Terminals.Bash_Filename;
 import com.eagle.programmar.Bash.Terminals.Bash_Literal;
 import com.eagle.programmar.Bash.Terminals.Bash_Number;
 import com.eagle.tokens.AbstractFunction;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformableExpression;
+import com.eagle.transform.EagleTransformableStatement;
+import com.eagle.transform.EagleTransformer;
 
-public class Bash_FunctionCall extends TokenSequence implements EagleRunnable
+public class Bash_FunctionCall extends TokenSequence
+		implements EagleRunnable, EagleTransformableStatement
 {
 	public @S(10) Bash_WhatFunction what;
 	public @S(20) @OPT TokenList<Bash_FunctionArg> args;
@@ -103,5 +113,46 @@ public class Bash_FunctionCall extends TokenSequence implements EagleRunnable
 				interpreter.pushStr(func._echoOutputs); // so caller can see the 'echo' command outputs
 			}
 		}
+	}
+
+	// The call returns what the function wrote with 'echo'
+	public AbstractExpression transformCall(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		if (!(what.getWhich() instanceof Bash_Variable))
+		{
+			throw new RuntimeException("Unable to call " + what.getWhich());
+		}
+		String name = ((Bash_Variable) what.getWhich()).id.getValue();
+		if (!generator.isKnownMethod(name))
+		{
+			throw new RuntimeException("Unable to find a function named " + name);
+		}
+
+		ArrayList<AbstractExpression> newArgs = new ArrayList<AbstractExpression>();
+		if (args != null)
+		{
+			for (Bash_FunctionArg arg : args._elements)
+			{
+				AbstractToken which = arg.getWhich();
+				if (!(which instanceof EagleTransformableExpression))
+				{
+					throw new RuntimeException("Unexpected function argument: " + which);
+				}
+				newArgs.add(((EagleTransformableExpression) which).transformExpression(transformer, generator));
+			}
+		}
+		ArrayList<TypeEnum> types = transformer.findArgumentsMetricForFunction(name);
+		AbstractVariable fn = generator.newVariable(name);
+		return generator.newMethodInvocation(fn, newArgs, types, this);
+	}
+
+	// Called as a command, whatever the function wrote is printed
+	@Override
+	public AbstractStatement transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		AbstractExpression call = transformCall(transformer, generator);
+		return generator.newPrintStatement1(call, TypeEnum.STRING, false, false, this);
 	}
 }

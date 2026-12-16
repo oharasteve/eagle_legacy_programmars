@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Bash;
 
+import com.eagle.generate.BuiltInEnum;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
@@ -48,6 +49,12 @@ public class Bash_Variable extends TokenSequence implements EagleRunnable, Eagle
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		if (Bash_Program.isTrueOrFalse(id.getValue()))
+		{
+			interpreter.pushBool(id.getValue().equals("true"));
+			return;
+		}
+
 		EagleValue value = interpreter.findSymbol(id.getValue());
 		
 		// Look for ${str:2:3} which means substring with sc=2 and nc=3
@@ -79,6 +86,12 @@ public class Bash_Variable extends TokenSequence implements EagleRunnable, Eagle
 	public AbstractExpression transformExpression(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
+		if (Bash_Program.isTrueOrFalse(id.getValue()))
+		{
+			BuiltInEnum builtin = id.getValue().equals("true") ? BuiltInEnum.TRUE : BuiltInEnum.FALSE;
+			return generator.newBuiltInExpression(builtin, this);
+		}
+
 		AbstractExpression subscrExpr = null;
 		if (subscript != null && subscript.isPresent())
 		{
@@ -88,6 +101,7 @@ public class Bash_Variable extends TokenSequence implements EagleRunnable, Eagle
 		{
 			throw new RuntimeException("Need to implement ${str:sc:nc} with numbers");
 		}
-		return generator.newVariableExpression(id.getValue(), SubscriptEnum.FIRST_IS_ZERO, subscrExpr, this);
+		return generator.newVariableExpression(Bash_Program.targetName(id.getValue()),
+				SubscriptEnum.FIRST_IS_ZERO, subscrExpr, this);
 	}
 }
