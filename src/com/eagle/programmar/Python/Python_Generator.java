@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.Python;
 
+import com.eagle.programmar.Generate.ModernGenerator;
+import com.eagle.programmar.Python.Expressions.Python_If_Else_Expression;
 import java.util.ArrayList;
 
 import com.eagle.core.AbstractLanguage;
@@ -82,6 +84,7 @@ import com.eagle.tokens.punctuation.PunctuationSemicolon;
 
 public class Python_Generator
 		extends EagleGenerator<Python_ComplexStatement, Python_Expression, Python_Variable, Python_Type>
+		implements ModernGenerator<Python_ComplexStatement, Python_Expression, Python_Variable, Python_Type>
 {
 	public static String NAME = "Python";
 	public static String SUFFIX = ".py";
@@ -782,5 +785,34 @@ public class Python_Generator
 	public Python_Literal newCharLiteral(String value, AbstractToken source)
 	{
 		return newLiteral(value, source);
+	}
+
+	// ================ ModernGenerator ================
+	// Added on the shane branch, Dec 2026: the conditional expression; the other words are not written yet
+
+	@Override
+	public Python_Expression newConditionalExpression(Python_Expression cond, Python_Expression whenTrue,
+			Python_Expression whenFalse, AbstractToken source)
+	{
+		return Python_If_Else_Expression.generateConditional(cond, whenTrue, whenFalse, source);
+	}
+
+	@Override
+	public Python_Expression newClosure(ArrayList<String> names, ArrayList<Python_Type> types,
+			ArrayList<Python_ComplexStatement> body, Python_Expression exprBody, boolean escapes, AbstractToken source)
+	{
+		throw new RuntimeException("The Python_Generator has no word for a function value yet");
+	}
+
+	@Override
+	public Python_ComplexStatement newFunctionValueDeclaration(String name, Python_Expression initial, AbstractToken source)
+	{
+		throw new RuntimeException("The Python_Generator has no word for a function value yet");
+	}
+
+	@Override
+	public Python_Type newFunctionType(ArrayList<Python_Type> params, Python_Type returns, AbstractToken source)
+	{
+		throw new RuntimeException("The Python_Generator has no word for a function type yet");
 	}
 }

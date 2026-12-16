@@ -5,6 +5,7 @@ package com.eagle.programmar.Haskell.Statements;
 
 import java.util.ArrayList;
 
+import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult;
 import com.eagle.metrics.IfCondMetrics;
@@ -12,9 +13,15 @@ import com.eagle.programmar.Haskell.Haskell_Expression;
 import com.eagle.programmar.Haskell.Terminals.Haskell_EndOfLine;
 import com.eagle.programmar.Haskell.Terminals.Haskell_Keyword;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformableStatement;
+import com.eagle.transform.EagleTransformer;
 
 public class Haskell_IfStatement extends TokenSequence
-		implements EagleRunnableWithResult
+		implements EagleRunnableWithResult, EagleTransformableStatement
 {
 	public @S(10) Haskell_Keyword IF = new Haskell_Keyword("if");
 	public @S(20) Haskell_Expression condition;
@@ -67,5 +74,20 @@ public class Haskell_IfStatement extends TokenSequence
 		}
 
 		return result;
+	}
+
+	// Added on the shane branch, Dec 2026: if ... then ... else ... in a do block
+	@Override
+	public AbstractStatement transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		AbstractExpression cond = transformer.transformExpression(generator, condition);
+		ArrayList<AbstractStatement> ifTrue = thenBlock.block.transformStatement(transformer, generator);
+		ArrayList<AbstractStatement> ifFalse = elseBlock.block.transformStatement(transformer, generator);
+		if (ifFalse != null && ifFalse.size() == 0)
+		{
+			ifFalse = null;
+		}
+		return generator.newIfStatement(cond, ifTrue, ifFalse, IF);
 	}
 }

@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.Java;
 
+import com.eagle.programmar.Generate.ModernGenerator;
+import com.eagle.programmar.Java.Expressions.Java_TrueFalseExpression;
 import java.util.ArrayList;
 
 import com.eagle.core.AbstractLanguage;
@@ -81,6 +83,7 @@ import com.eagle.tokens.interfaces.AbstractExpression;
 
 public class Java_Generator
 		extends EagleGenerator<Java_Statement, Java_Expression, Java_Variable, Java_Type>
+		implements ModernGenerator<Java_Statement, Java_Expression, Java_Variable, Java_Type>
 {
 	public static String NAME = "Java";
 	public static String SUFFIX = ".java";
@@ -791,5 +794,34 @@ public class Java_Generator
 	public Java_Character_Literal newCharLiteral(String value, AbstractToken source)
 	{
 		return Java_Character_Literal.generateCharLiteral(value, source);
+	}
+
+	// ================ ModernGenerator ================
+	// Added on the shane branch, Dec 2026: the conditional expression; the other words are not written yet
+
+	@Override
+	public Java_Expression newConditionalExpression(Java_Expression cond, Java_Expression whenTrue,
+			Java_Expression whenFalse, AbstractToken source)
+	{
+		return Java_TrueFalseExpression.generateConditional(cond, whenTrue, whenFalse, source);
+	}
+
+	@Override
+	public Java_Expression newClosure(ArrayList<String> names, ArrayList<Java_Type> types,
+			ArrayList<Java_Statement> body, Java_Expression exprBody, boolean escapes, AbstractToken source)
+	{
+		throw new RuntimeException("The Java_Generator has no word for a function value yet");
+	}
+
+	@Override
+	public Java_Statement newFunctionValueDeclaration(String name, Java_Expression initial, AbstractToken source)
+	{
+		throw new RuntimeException("The Java_Generator has no word for a function value yet");
+	}
+
+	@Override
+	public Java_Type newFunctionType(ArrayList<Java_Type> params, Java_Type returns, AbstractToken source)
+	{
+		throw new RuntimeException("The Java_Generator has no word for a function type yet");
 	}
 }

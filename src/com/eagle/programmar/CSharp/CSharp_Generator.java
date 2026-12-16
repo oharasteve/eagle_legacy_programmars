@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.CSharp;
 
+import com.eagle.programmar.CSharp.Expressions.CSharp_TrueFalseExpression;
+import com.eagle.programmar.Generate.ModernGenerator;
 import java.util.ArrayList;
 
 import com.eagle.core.AbstractLanguage;
@@ -79,6 +81,7 @@ import com.eagle.tokens.TerminalToken;
 import com.eagle.tokens.interfaces.AbstractExpression;
 
 public class CSharp_Generator extends EagleGenerator<CSharp_Statement, CSharp_Expression, CSharp_Variable, CSharp_Type>
+		implements ModernGenerator<CSharp_Statement, CSharp_Expression, CSharp_Variable, CSharp_Type>
 {
 	public static String NAME = "C#";
 	public static String SUFFIX = ".cs";
@@ -782,5 +785,34 @@ public class CSharp_Generator extends EagleGenerator<CSharp_Statement, CSharp_Ex
 	{
 		CSharp_Character_Literal lit = new CSharp_Character_Literal();
 		return lit.generateCharLiteral(value, source);
+	}
+
+	// ================ ModernGenerator ================
+	// Added on the shane branch, Dec 2026: the conditional expression; the other words are not written yet
+
+	@Override
+	public CSharp_Expression newConditionalExpression(CSharp_Expression cond, CSharp_Expression whenTrue,
+			CSharp_Expression whenFalse, AbstractToken source)
+	{
+		return CSharp_TrueFalseExpression.generateConditional(cond, whenTrue, whenFalse, source);
+	}
+
+	@Override
+	public CSharp_Expression newClosure(ArrayList<String> names, ArrayList<CSharp_Type> types,
+			ArrayList<CSharp_Statement> body, CSharp_Expression exprBody, boolean escapes, AbstractToken source)
+	{
+		throw new RuntimeException("The CSharp_Generator has no word for a function value yet");
+	}
+
+	@Override
+	public CSharp_Statement newFunctionValueDeclaration(String name, CSharp_Expression initial, AbstractToken source)
+	{
+		throw new RuntimeException("The CSharp_Generator has no word for a function value yet");
+	}
+
+	@Override
+	public CSharp_Type newFunctionType(ArrayList<CSharp_Type> params, CSharp_Type returns, AbstractToken source)
+	{
+		throw new RuntimeException("The CSharp_Generator has no word for a function type yet");
 	}
 }

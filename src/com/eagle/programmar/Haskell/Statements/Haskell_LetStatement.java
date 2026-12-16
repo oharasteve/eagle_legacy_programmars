@@ -5,6 +5,9 @@ package com.eagle.programmar.Haskell.Statements;
 
 import java.util.ArrayList;
 
+import com.eagle.generate.AssignmentEnum;
+import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleArray;
@@ -17,13 +20,19 @@ import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.SeparatedList;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.tokens.punctuation.PunctuationEquals;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
+import com.eagle.transform.EagleTransformableStatementList;
+import com.eagle.transform.EagleTransformer;
 
 public class Haskell_LetStatement extends TokenSequence
-		implements EagleRunnable // , EagleTransformableStatementList
+		implements EagleRunnable, EagleTransformableStatementList
 {
 	public @S(10) Haskell_Keyword LET = new Haskell_Keyword("let");
 	public @S(20) Haskell_LetVariable letVariables;
@@ -75,36 +84,22 @@ public class Haskell_LetStatement extends TokenSequence
 		}
 	}
 
-//	@Override
-//	public ArrayList<AbstractStatement> transformStatement(EagleTransformer transformer,
-//			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
-//	{
-//		ArrayList<AbstractStatement> result = new ArrayList<AbstractStatement>();
-//		assign(transformer, generator, result, variable, expression);
-//		
-//		if (block != null)
-//		{
-//			for (Haskell_LetMore let : block.more._elements)
-//			{
-//				assign(transformer, generator, result, let.var, let.expr);
-//			}
-//		}
-//		return result;
-//	}
-	
-//	private void assign(EagleTransformer transformer,
-//			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
-//			ArrayList<AbstractStatement> result, Haskell_Variable var, Haskell_Expression expr)
-//	{
-//		AbstractExpression subscrExpr = null;
-//		if (var.subscript != null && var.subscript.isPresent())
-//		{
-//			subscrExpr = transformer.transformExpression(generator, var.subscript.expr);
-//		}
-//		AbstractExpression value = transformer.transformExpression(generator, expr);
-//		AbstractExpression asgExpr = generator.newAssignmentExpression(var.id.getValue(),
-//				SubscriptEnum.FIRST_IS_ZERO, subscrExpr, AssignmentEnum.EQUALS, value, this);
-//		AbstractStatement exprStmt = generator.newExpressionStatement(asgExpr, this);
-//		result.add(exprStmt);
-//	}
+	// Added on the shane branch, Dec 2026: let x = value becomes an assignment
+	@Override
+	public ArrayList<AbstractStatement> transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		ArrayList<AbstractStatement> result = new ArrayList<AbstractStatement>();
+		AbstractToken which = letVariables.getWhich();
+		if (which instanceof Haskell_Variable)
+		{
+			Haskell_Variable variable = (Haskell_Variable) which;
+			AbstractExpression value = transformer.transformExpression(generator, expression);
+			AbstractExpression asgExpr = generator.newAssignmentExpression(variable.id.getValue(),
+					SubscriptEnum.FIRST_IS_ZERO, null, AssignmentEnum.EQUALS, value, this);
+			result.add(generator.newExpressionStatement(asgExpr, this));
+			return result;
+		}
+		throw new RuntimeException("Unable to transform let of " + which);
+	}
 }

@@ -6,8 +6,11 @@ package com.eagle.programmar.Haskell.Statements;
 import java.util.ArrayList;
 
 import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.StaticEnum;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.metrics.AssignMetrics;
 import com.eagle.programmar.Haskell.Haskell_Syntax;
 import com.eagle.programmar.Haskell.Terminals.Haskell_Keyword;
 import com.eagle.scope.EagleScope;
@@ -45,6 +48,29 @@ public class Haskell_DoStatement extends TokenSequence
 	public ArrayList<AbstractStatement> transformStatement(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
-		return doBlock.transformStatement(transformer, generator);
+		ArrayList<AbstractStatement> result = new ArrayList<AbstractStatement>();
+		addLocalVars(transformer, generator, result);
+		result.addAll(doBlock.transformStatement(transformer, generator));
+		return result;
+	}
+
+	// The let variables of a do block belong to its scope; declare them first
+	private void addLocalVars(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			ArrayList<AbstractStatement> result)
+	{
+		String scopeStr = this._currentLine + "-" + this._endLine;
+		ArrayList<AssignMetrics> asgMetrics = transformer._metrics.findVarsInScope(scopeStr);
+		for (AssignMetrics met : asgMetrics)
+		{
+			TypeEnum typ = met.uniqueType();
+			if (typ != TypeEnum.VOID)
+			{
+				AbstractType absType = generator.transformType(typ, null, this);
+				AbstractStatement dataStmt = generator.newDataDeclaration(StaticEnum.NONE,
+						met._symbolName, null, absType, null, this);
+				result.add(dataStmt);
+			}
+		}
 	}
 }
