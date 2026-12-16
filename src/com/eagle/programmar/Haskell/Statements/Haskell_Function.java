@@ -16,17 +16,21 @@ import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.metrics.AssignMetrics;
 import com.eagle.metrics.CallMetrics;
 import com.eagle.metrics.ReturnMetrics;
+import com.eagle.programmar.Haskell.Expressions.Haskell_TupleExpression;
 import com.eagle.programmar.Haskell.Haskell_ComplexStatement;
 import com.eagle.programmar.Haskell.Haskell_Expression;
+import com.eagle.programmar.Haskell.Haskell_Program;
 import com.eagle.programmar.Haskell.Haskell_Syntax;
+import com.eagle.programmar.Haskell.Haskell_Type.Haskell_TypeTuple;
 import com.eagle.programmar.Haskell.Haskell_Type;
+import com.eagle.programmar.Haskell.Statements.Haskell_StatementBlock.Haskell_SameLineStatement;
 import com.eagle.programmar.Haskell.Symbols.Haskell_Function_Definition;
 import com.eagle.programmar.Haskell.Symbols.Haskell_Identifier_Reference;
 import com.eagle.programmar.Haskell.Symbols.Haskell_Parameter_Definition;
 import com.eagle.programmar.Haskell.Terminals.Haskell_EndOfLine;
 import com.eagle.programmar.Haskell.Terminals.Haskell_Punctuation;
-import com.eagle.scope.EagleScope;
 import com.eagle.scope.EagleScope.EagleScopeInterface;
+import com.eagle.scope.EagleScope;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
@@ -205,15 +209,35 @@ public class Haskell_Function extends TokenSequence
 	public void transformFunction(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
-		Haskell_Function_Definition id = definition.def;
-		TypeEnum metricRetType = transformer.findReturnMetric(id);
-		if (metricRetType == null)
+		// A function returning a tuple is written once for each element (shane branch, Dec 2026)
+		Haskell_TypeTuple tuple = getTupleType();
+		if (tuple == null)
 		{
-			metricRetType = prototype.getReturnType().getTypeEnum();
+			transformFunction(transformer, generator, definition.def.getValue(), null);
+			return;
 		}
-		AbstractType newReturnType = generator.transformType(metricRetType, null, id);
+		for (int i = 0; i < tuple.types.getPrimaryCount(); i++)
+		{
+			Haskell_TupleExpression._element = i + 1;
+			transformFunction(transformer, generator, definition.def.getValue() + (i + 1),
+					tuple.types.getPrimaryElement(i));
+			Haskell_TupleExpression._element = 0;
+		}
+	}
 
-		String fnName = id.getValue();
+	private void transformFunction(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			String fnName, Haskell_Type elementType)
+	{
+		Haskell_Function_Definition id = definition.def;
+		// Haskell declares the type; the metrics would see return () as a value
+		TypeEnum declaredRetType = prototype.getReturnType().getTypeEnum();
+		if (elementType != null)
+		{
+			declaredRetType = elementType.getTypeEnum();
+		}
+		AbstractType newReturnType = generator.transformType(declaredRetType, null, id);
+
 		generator.addMethod(newReturnType, fnName, this);
 		generator.addMethodName(fnName);
 		if (VERBOSE)
@@ -256,7 +280,7 @@ public class Haskell_Function extends TokenSequence
 		if (which instanceof Haskell_FunctionAssignment)
 		{
 			Haskell_FunctionAssignment asg = (Haskell_FunctionAssignment) which;
-			newStmts = transformer.transformStatement(generator, asg.statement);
+			newStmts = transformer.transformStatement(generator, asg.statement.statementOrComment);
 		}
 		else if (which instanceof Haskell_FunctionGuard)
 		{
@@ -313,5 +337,46 @@ public class Haskell_Function extends TokenSequence
 				}
 			}
 		}
+	}
+
+	// Added on the shane branch, Dec 2026: the declared tuple that this function returns, if any
+	public Haskell_TypeTuple getTupleType()
+	{
+		AbstractToken which = prototype.getReturnType().getWhich();
+		if (which instanceof Haskell_TypeTuple)
+		{
+			Haskell_TypeTuple tuple = (Haskell_TypeTuple) which;
+			if (tuple.types != null && tuple.types.isPresent())
+			{
+				return tuple;
+			}
+		}
+		return null;
+	}
+
+	// Added on the shane branch, Dec 2026: find a function by name, for the transformers
+	public static Haskell_Function findFunction(AbstractToken from, String name)
+	{
+		AbstractToken parent = from;
+		while (parent != null && !(parent instanceof Haskell_Program))
+		{
+			parent = parent.getParent();
+		}
+		if (parent == null) return null;
+		for (Haskell_ComplexStatement stmt : ((Haskell_Program) parent).statements._elements)
+		{
+			AbstractToken which1 = stmt.statementOrComment.getWhich();
+			if (which1 instanceof Haskell_SameLineStatement)
+			{
+				Haskell_SameLineStatement same = (Haskell_SameLineStatement) which1;
+				AbstractToken which2 = same.statements.first().getWhich();
+				if (which2 instanceof Haskell_Function)
+				{
+					Haskell_Function fn = (Haskell_Function) which2;
+					if (fn.definition.def.getValue().equals(name)) return fn;
+				}
+			}
+		}
+		return null;
 	}
 }

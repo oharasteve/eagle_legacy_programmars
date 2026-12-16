@@ -4,11 +4,13 @@
 package com.eagle.programmar.Haskell.Statements;
 
 import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.Haskell.Haskell_Expression;
 import com.eagle.programmar.Haskell.Haskell_Type;
 import com.eagle.programmar.Haskell.Terminals.Haskell_Comment;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -42,6 +44,18 @@ public class Haskell_ExpressionStatement extends TokenSequence
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
 		AbstractExpression newExpr = transformer.transformExpression(generator, expression);
+
+		// In a function that is not IO, an expression standing as a statement is
+		// the value of the function (shane branch, Dec 2026)
+		AbstractToken parent = this.getParent();
+		while (parent != null && !(parent instanceof Haskell_Function))
+		{
+			parent = parent.getParent();
+		}
+		if (parent != null && ((Haskell_Function) parent).prototype.getReturnType().getTypeEnum() != TypeEnum.VOID)
+		{
+			return generator.newReturnStatement(newExpr, this);
+		}
 		return generator.newExpressionStatement(newExpr, this);
 	}
 }

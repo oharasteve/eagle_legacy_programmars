@@ -12,6 +12,7 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleArray;
 import com.eagle.math.EagleValue;
+import com.eagle.programmar.Haskell.Expressions.Haskell_TupleExpression;
 import com.eagle.programmar.Haskell.Haskell_Expression;
 import com.eagle.programmar.Haskell.Haskell_Syntax.Haskell_Multiline_Syntax;
 import com.eagle.programmar.Haskell.Haskell_Variable;
@@ -100,6 +101,17 @@ public class Haskell_LetStatement extends TokenSequence
 			result.add(generator.newExpressionStatement(asgExpr, this));
 			return result;
 		}
-		throw new RuntimeException("Unable to transform let of " + which);
+		// let (a, b) = f x assigns each element of the tuple (see Haskell_TupleExpression)
+		Haskell_LetMultiple mult = (Haskell_LetMultiple) which;
+		for (int i = 0; i < mult.variables.getPrimaryCount(); i++)
+		{
+			Haskell_Variable variable = mult.variables.getPrimaryElement(i);
+			AbstractExpression value = Haskell_TupleExpression.transformElement(transformer, generator,
+					expression, i + 1);
+			AbstractExpression asgExpr = generator.newAssignmentExpression(variable.id.getValue(),
+					SubscriptEnum.FIRST_IS_ZERO, null, AssignmentEnum.EQUALS, value, this);
+			result.add(generator.newExpressionStatement(asgExpr, this));
+		}
+		return result;
 	}
 }

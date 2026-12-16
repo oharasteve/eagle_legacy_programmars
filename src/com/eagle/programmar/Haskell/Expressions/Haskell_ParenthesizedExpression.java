@@ -6,12 +6,14 @@ package com.eagle.programmar.Haskell.Expressions;
 import java.util.ArrayList;
 
 import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.Haskell.Haskell_Expression;
 import com.eagle.programmar.Haskell.Statements.Haskell_Function;
 import com.eagle.programmar.Haskell.Symbols.Haskell_Identifier_Reference;
 import com.eagle.tokens.AbstractFunction;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -77,11 +79,65 @@ public class Haskell_ParenthesizedExpression extends PrimaryOperator
 	public AbstractExpression transformExpression(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
+		Haskell_Function func = findCalledFunction();
+		if (func != null)
+		{
+			return transformCall(transformer, generator, func);
+		}
 		if (expressions.size() == 1)
 		{
 			AbstractExpression theExpr = transformer.transformExpression(generator, expressions.first());
 			return generator.newParenthesizedExpression(theExpr, this);
 		}
 		throw new RuntimeException("Unknown parenthese expression");
+	}
+
+	// Added on the shane branch, Dec 2026: (myfunc 1 2 3) is a call when myfunc is a function
+	private Haskell_Function findCalledFunction()
+	{
+		if (expressions == null || expressions.size() == 0) return null;
+		AbstractToken which = expressions.first().getWhich();
+		if (!(which instanceof Haskell_Identifier_Reference)) return null;
+		return Haskell_Function.findFunction(this, ((Haskell_Identifier_Reference) which).getValue());
+	}
+
+	// A function that returns a tuple was written once per element, so call the one wanted
+	private AbstractExpression transformCall(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			Haskell_Function func)
+	{
+		String name = func.definition.def.getValue();
+		ArrayList<TypeEnum> types = transformer.findArgumentsMetricForFunction(name);
+		String newName = name;
+		if (func.getTupleType() != null)
+		{
+			if (Haskell_TupleExpression._element < 1)
+			{
+				throw new RuntimeException("Unable to use the whole tuple that " + name + " returns");
+			}
+			newName = name + Haskell_TupleExpression._element;
+		}
+
+		ArrayList<AbstractExpression> args = new ArrayList<AbstractExpression>();
+		for (int i = 1; i < expressions.size(); i++)
+		{
+			args.add(Haskell_TupleExpression.transformElement(transformer, generator, expressions._elements.get(i), 0));
+		}
+		AbstractVariable var = generator.newVariable(newName);
+		return generator.newMethodInvocation(var, args, types, this);
+	}
+
+	// Added on the shane branch, Dec 2026: (x) as an argument only groups; the expression inside it
+	public static Haskell_Expression unwrap(Haskell_Expression expr)
+	{
+		if (expr.getWhich() instanceof Haskell_ParenthesizedExpression)
+		{
+			Haskell_ParenthesizedExpression paren = (Haskell_ParenthesizedExpression) expr.getWhich();
+			if (paren.expressions != null && paren.expressions.size() == 1 && paren.findCalledFunction() == null)
+			{
+				return unwrap(paren.expressions.first());
+			}
+		}
+		return expr;
 	}
 }
