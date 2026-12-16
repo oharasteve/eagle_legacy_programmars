@@ -8,6 +8,7 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.Java.Java_Expression;
 import com.eagle.programmar.Java.Java_Generator;
 import com.eagle.programmar.Java.Java_Type;
+import com.eagle.programmar.Java.Java_Type.Java_IdList;
 import com.eagle.programmar.Java.Terminals.Java_KeywordChoice;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
@@ -39,6 +40,14 @@ public class Java_CastExpression extends PrimaryOperator implements EagleRunnabl
 					return;
 				}
 			}
+		}
+
+		// Shane branch, Dec 2026: a cast to a class or interface type, (IntFunction<String>) f,
+		// leaves the value as it is
+		if (types.size() == 1 && types.first().typeName.getWhich() instanceof Java_IdList)
+		{
+			interpreter.pushEagleValue(interpreter.getEagleValue(expr));
+			return;
 		}
 		throw new RuntimeException("Unexpected cast type: " + types.first());
 	}
