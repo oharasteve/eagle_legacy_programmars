@@ -143,13 +143,7 @@ public class AWK_CallFunction extends PrimaryOperator
 			String varName = var.id.getValue();
 			if (!var.hasSubscript() && !varName.equalsIgnoreCase("true") && !varName.equalsIgnoreCase("false"))
 			{
-				EagleValue val = interpreter.findSymbol(varName);
-				if (val == null)
-				{
-					val = new AWK_Uninitialized();
-					interpreter.setSymbol(var, varName, val);
-				}
-				return val; // The same object, so an array or an untyped variable is shared
+				return var.untyped(interpreter, var); // The same object, so an array or untyped variable is shared
 			}
 		}
 		EagleValue val = interpreter.getEagleValue(arg);

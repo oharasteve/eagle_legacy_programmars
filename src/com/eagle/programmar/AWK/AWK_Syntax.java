@@ -7,7 +7,7 @@ import com.eagle.core.EagleSyntax;
 
 public class AWK_Syntax extends EagleSyntax
 {
-	public static final boolean IS_CASE_SENSITIVE = false;
+	public static final boolean IS_CASE_SENSITIVE = true; // x and X are two variables (true since Dec 2026)
 
 	@Override
 	public String syntaxId()

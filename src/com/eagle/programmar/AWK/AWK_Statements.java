@@ -12,6 +12,7 @@ import com.eagle.programmar.AWK.Statements.AWK_Assignment;
 import com.eagle.programmar.AWK.Statements.AWK_BreakStatement;
 import com.eagle.programmar.AWK.Statements.AWK_ContinueStatement;
 import com.eagle.programmar.AWK.Statements.AWK_DeleteStatement;
+import com.eagle.programmar.AWK.Statements.AWK_DoStatement;
 import com.eagle.programmar.AWK.Statements.AWK_ExitStatement;
 import com.eagle.programmar.AWK.Statements.AWK_ExpressionStatement;
 import com.eagle.programmar.AWK.Statements.AWK_ForEachStatement;
@@ -55,6 +56,7 @@ public class AWK_Statements extends TokenSequence
 		public @CHOICE AWK_BreakStatement XXbreakStatement;
 		public @CHOICE AWK_ContinueStatement XXcontinueStatement;
 		public @CHOICE AWK_DeleteStatement XXdeleteStatement;
+		public @CHOICE AWK_DoStatement XXdoStatement;
 		public @CHOICE AWK_ExitStatement XXexitStatement;
 		public @CHOICE AWK_ForStatement XXforStatement;
 		public @CHOICE AWK_ForEachStatement XXforEachStatement;

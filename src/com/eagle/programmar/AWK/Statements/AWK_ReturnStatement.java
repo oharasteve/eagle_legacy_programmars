@@ -24,7 +24,7 @@ public class AWK_ReturnStatement extends TokenSequence
 		implements EagleRunnableWithResult, AbstractStatement,
 		EagleTransformableStatement
 {
-	public @S(10) AWK_Keyword RETURN = new AWK_Keyword("RETURN");
+	public @S(10) AWK_Keyword RETURN = new AWK_Keyword("return");
 	public @S(20) @OPT AWK_Expression expr;
 
 	@Override

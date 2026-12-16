@@ -73,8 +73,8 @@ public class AWK_BuiltinFunction extends PrimaryOperator implements EagleRunnabl
 				rstart = m.start() + 1;
 				rlength = m.end() - m.start();
 			}
-			interpreter.setSymbol(this, "RSTART", AWK_Value.number(rstart));
-			interpreter.setSymbol(this, "RLENGTH", AWK_Value.number(rlength));
+			interpreter.setGlobalSymbol(this, "RSTART", AWK_Value.number(rstart));
+			interpreter.setGlobalSymbol(this, "RLENGTH", AWK_Value.number(rlength));
 			interpreter.pushInt(rstart);
 			return;
 		}

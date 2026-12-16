@@ -186,15 +186,15 @@ public class AWK_Function extends TokenSequence
 		generator.doneMethod();
 	}
 
-	private boolean isFuncParam(String name)
+	public boolean isFuncParam(String name)
 	{
-		if (parameters != null && parameters.isPresent())
+		if (parameters != null && parameters.isPresent() && parameters.params != null && parameters.params.isPresent())
 		{
 			int numParams = parameters.params.getPrimaryCount();
 			for (int i = 0; i < numParams; i++)
 			{
 				AWK_Parameter_Definition var = parameters.params.getPrimaryElement(i);
-				if (var.getValue().equalsIgnoreCase(name))
+				if (var.getValue().equals(name)) // AWK is case sensitive
 				{
 					return true;
 				}

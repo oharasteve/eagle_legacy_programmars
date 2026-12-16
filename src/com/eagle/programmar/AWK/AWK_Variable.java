@@ -74,8 +74,59 @@ public class AWK_Variable extends TokenSequence
 			}
 			return elt;
 		}
-		EagleValue val = interpreter.findSymbol(id.getValue());
+		EagleValue val = lookup(interpreter);
 		if (val == null) return new AWK_Uninitialized();
+		return val;
+	}
+
+	// Only the parameters of the function the variable is in are local; every other name is global
+	private @SKIP Boolean _isLocal = null;
+
+	public boolean isLocal()
+	{
+		if (_isLocal == null)
+		{
+			_isLocal = Boolean.FALSE;
+			AbstractToken parent = getParent();
+			while (parent != null && !(parent instanceof AWK_Function))
+			{
+				parent = parent.getParent();
+			}
+			if (parent != null)
+			{
+				_isLocal = Boolean.valueOf(((AWK_Function) parent).isFuncParam(id.getValue()));
+			}
+		}
+		return _isLocal.booleanValue();
+	}
+
+	public EagleValue lookup(EagleInterpreter interpreter)
+	{
+		if (isLocal()) return interpreter.findSymbol(id.getValue());
+		return interpreter.findGlobalSymbol(id.getValue());
+	}
+
+	private void bind(EagleInterpreter interpreter, AbstractToken token, EagleValue val)
+	{
+		if (isLocal())
+		{
+			interpreter.setSymbol(token, id.getValue(), val);
+		}
+		else
+		{
+			interpreter.setGlobalSymbol(token, id.getValue(), val);
+		}
+	}
+
+	// A variable that is not yet set: an untyped value, which an array argument can share
+	public EagleValue untyped(EagleInterpreter interpreter, AbstractToken token)
+	{
+		EagleValue val = lookup(interpreter);
+		if (val == null)
+		{
+			val = new AWK_Uninitialized();
+			bind(interpreter, token, val);
+		}
 		return val;
 	}
 
@@ -103,24 +154,23 @@ public class AWK_Variable extends TokenSequence
 			array.put(key, val);
 			return;
 		}
-		EagleValue old = interpreter.findSymbol(id.getValue());
-		if (AWK_Value.isArray(old))
+		if (AWK_Value.isArray(lookup(interpreter)))
 		{
 			throw new RuntimeException("Cannot assign to " + id.getValue() + ", it is an array");
 		}
-		interpreter.setSymbol(token, id.getValue(), val);
+		bind(interpreter, token, val);
 	}
 
 	// The array this variable names, created if the variable is still untyped
 	public AWK_Array arrayFor(EagleInterpreter interpreter, AbstractToken token)
 	{
-		EagleValue val = interpreter.findSymbol(id.getValue());
+		EagleValue val = lookup(interpreter);
 		if (val instanceof AWK_Array) return (AWK_Array) val;
 		if (val instanceof AWK_Uninitialized) return ((AWK_Uninitialized) val).asArray();
 		if (val == null)
 		{
 			AWK_Array array = new AWK_Array();
-			interpreter.setSymbol(token, id.getValue(), array);
+			bind(interpreter, token, array);
 			return array;
 		}
 		throw new RuntimeException("Cannot use " + id.getValue() + " as an array, it is a scalar");
