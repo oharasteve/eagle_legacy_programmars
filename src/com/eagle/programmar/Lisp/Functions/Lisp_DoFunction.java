@@ -3,23 +3,34 @@
 
 package com.eagle.programmar.Lisp.Functions;
 
+import java.util.ArrayList;
+
+import com.eagle.generate.AssignmentEnum;
+import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult;
 import com.eagle.math.EagleValue;
 import com.eagle.metrics.ForLoopMetric;
 import com.eagle.metrics.ForLoopMetrics;
 import com.eagle.programmar.Lisp.Lisp_Expression;
+import com.eagle.programmar.Lisp.Lisp_Transform;
 import com.eagle.programmar.Lisp.Symbols.Lisp_Variable_Definition;
 import com.eagle.programmar.Lisp.Terminals.Lisp_Keyword;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
+import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
+import com.eagle.transform.EagleTransformableStatementList;
+import com.eagle.transform.EagleTransformer;
 
 public class Lisp_DoFunction extends PrimaryOperator
-		implements AbstractStatement, EagleRunnableWithResult
+		implements AbstractStatement, EagleRunnableWithResult, EagleTransformableStatementList
 {
 	public @S(10) PunctuationLeftParen leftParen1;
 	public @S(20) @DOC("s_do.htm") Lisp_Keyword DO = new Lisp_Keyword("do");
@@ -96,5 +107,39 @@ public class Lisp_DoFunction extends PrimaryOperator
 		}
 
 		return Eagle_Statement_Result.NORMAL;
+	}
+
+	// (DO ((var init step)) (end-test) actions) is
+	// var = init; while (!end-test) { actions; var = step; }
+	@Override
+	public ArrayList<AbstractStatement> transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		ArrayList<AbstractStatement> stmts = new ArrayList<AbstractStatement>();
+		boolean hasVariable = variables != null && variables.isPresent();
+		if (hasVariable)
+		{
+			AbstractExpression initExpr = transformer.transformExpression(generator, variables.initialValue);
+			AbstractExpression asgExpr = generator.newAssignmentExpression(variables.var.getValue(),
+					SubscriptEnum.FIRST_IS_ZERO, null, AssignmentEnum.EQUALS, initExpr, variables);
+			stmts.add(generator.newExpressionStatement(asgExpr, variables));
+		}
+
+		AbstractExpression endTest = transformer.transformExpression(generator, terminateCondition);
+		AbstractExpression whileCond = generator.newLogicalNotExpression(
+				generator.newParenthesizedExpression(endTest, terminateCondition), terminateCondition);
+
+		ArrayList<AbstractStatement> whileTrue = Lisp_Transform.transformBody(transformer, generator,
+				actions, false);
+		if (hasVariable && variables.increment != null && variables.increment.isPresent())
+		{
+			AbstractExpression stepExpr = transformer.transformExpression(generator, variables.increment);
+			AbstractExpression asgExpr = generator.newAssignmentExpression(variables.var.getValue(),
+					SubscriptEnum.FIRST_IS_ZERO, null, AssignmentEnum.EQUALS, stepExpr, variables.increment);
+			whileTrue.add(generator.newExpressionStatement(asgExpr, variables.increment));
+		}
+
+		stmts.add(generator.newWhileStatement(whileCond, whileTrue, this));
+		return stmts;
 	}
 }
