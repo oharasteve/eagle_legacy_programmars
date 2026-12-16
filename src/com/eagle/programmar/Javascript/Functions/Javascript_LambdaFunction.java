@@ -17,6 +17,7 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.Javascript.Runtime.JsValues;
+import com.eagle.metrics.ReturnMetrics;
 import com.eagle.programmar.Javascript.Runtime.JsRuntime;
 import com.eagle.programmar.Javascript.Javascript_Pattern;
 import com.eagle.programmar.Javascript.TypeScript.TS_TypeAnnotation;
@@ -41,6 +42,8 @@ public class Javascript_LambdaFunction extends PrimaryOperator implements EagleR
 	public @S(20) Javascript_LambdaParams params;
 	public @S(30) Javascript_Punctuation arrow = new Javascript_Punctuation("=>");
 	public @S(40) Javascript_LambdaBody body;
+
+	public @SKIP ReturnMetrics _returnMetrics = null; // what a call gave back (Dec 2026)
 
 	public static class Javascript_LambdaParams extends TokenChooser
 	{

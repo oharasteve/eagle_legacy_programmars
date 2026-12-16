@@ -92,6 +92,18 @@ public class Javascript_Data extends TokenSequence
 		// See if the Declaration has some assignments in the metrics file
 		TypeEnum typeEnum = transformer.findAssignMetric(requireName(target));
 
+		// An array of tuples ([[f, 1000, 3], ...]): its type is the target's to infer (Dec 2026)
+		if (init != null && init.isPresent() && (moreVars == null || moreVars.size() == 0)
+				&& generator instanceof com.eagle.programmar.Generate.ModernGenerator
+				&& init.expr.getWhich() instanceof com.eagle.programmar.Javascript.Expressions.Javascript_SimpleArray
+				&& ((com.eagle.programmar.Javascript.Expressions.Javascript_SimpleArray) init.expr.getWhich()).tupleRows(transformer) != null)
+		{
+			AbstractExpression value = transformer.transformExpression(generator, init.expr);
+			result.add(com.eagle.programmar.Generate.ModernGenerator.of(generator, "an array of tuples")
+					.newInferredDeclaration(requireName(target).getValue(), value, this));
+			return result;
+		}
+
 		// A variable holding a function value: its type is the target's to infer (Oct 2026)
 		if (init != null && init.isPresent() && (moreVars == null || moreVars.size() == 0)
 				&& generator instanceof com.eagle.programmar.Generate.ModernGenerator

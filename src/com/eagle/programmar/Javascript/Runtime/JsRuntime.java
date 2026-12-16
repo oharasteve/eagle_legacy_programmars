@@ -344,8 +344,12 @@ public final class JsRuntime
 			}
 		}
 		AbstractToken body = lambda.body.getWhich();
-		if (body instanceof Javascript_FunctionBody) return runBody((Javascript_FunctionBody) body);
-		return eval(body);
+		EagleValue result = body instanceof Javascript_FunctionBody ? runBody((Javascript_FunctionBody) body) : eval(body);
+		// What it gave back, for a generator that makes a named function of `const f = (x) => ...`
+		if (lambda._returnMetrics == null && interpreter._metrics != null)
+			lambda._returnMetrics = new com.eagle.metrics.ReturnMetrics(interpreter._metrics, "lambda", lambda);
+		if (lambda._returnMetrics != null) lambda._returnMetrics.returned(result.getType());
+		return result;
 	}
 
 	private void bindLambdaParam(Javascript_LambdaParam p, EagleValue value)
