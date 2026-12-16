@@ -128,8 +128,21 @@ public class Bash_Program extends AbstractLanguage
 	public AbstractLanguage transformProgram(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
+		// The exit status is shared by the program and its functions, so declare it first
+		for (Bash_Element stmt : statements._elements)
+		{
+			if (stmt.element.getWhich() instanceof Bash_Function)
+			{
+				AbstractType intType = generator.transformType(TypeEnum.INTEGER, null, this);
+				AbstractExpression zero = generator.newNumberExpression("0", this);
+				AbstractStatement statusStmt = generator.newDataDeclaration(StaticEnum.STATIC, EXIT_STATUS,
+						null, intType, zero, this);
+				generator.addStatement(statusStmt, this);
+				break;
+			}
+		}
+
 		// First pass, transform all the Function definitions
-		boolean hasFunctions = false;
 		for (Bash_Element stmt : statements._elements)
 		{
 			AbstractToken which = stmt.element.getWhich();
@@ -139,7 +152,6 @@ public class Bash_Program extends AbstractLanguage
 				if (fn instanceof EagleTransformableFunction)
 				{
 					((EagleTransformableFunction) fn).transformFunction(transformer, generator);
-					hasFunctions = true;
 				}
 			}
 		}
@@ -160,14 +172,6 @@ public class Bash_Program extends AbstractLanguage
 		}
 
 		// Are there any global variables we need to declare?
-		if (hasFunctions)
-		{
-			AbstractType intType = generator.transformType(TypeEnum.INTEGER, null, this);
-			AbstractStatement statusStmt = generator.newDataDeclaration(StaticEnum.NONE, EXIT_STATUS,
-					null, intType, null, this);
-			generator.addStatement(statusStmt, this);
-		}
-
 		String scopeStr = this._currentLine + "-" + this._endLine;
 		ArrayList<AssignMetrics> asgMetrics = transformer._metrics.findVarsInScope(scopeStr);
 		for (AssignMetrics met : asgMetrics)

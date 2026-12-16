@@ -15,8 +15,11 @@ import com.eagle.metrics.AssignMetrics;
 import com.eagle.metrics.CallMetrics;
 import com.eagle.programmar.Bash.Bash_Element;
 import com.eagle.programmar.Bash.Bash_EndOfLine;
+import com.eagle.programmar.Bash.Bash_Expression;
 import com.eagle.programmar.Bash.Bash_Program;
 import com.eagle.programmar.Bash.Bash_Syntax;
+import com.eagle.programmar.Bash.Commands.Bash_IfStatement.Bash_If_Elif;
+import com.eagle.programmar.Bash.Expressions.Bash_DollarNumber;
 import com.eagle.programmar.Bash.Symbols.Bash_Function_Definition;
 import com.eagle.programmar.Bash.Terminals.Bash_Comment;
 import com.eagle.programmar.Bash.Terminals.Bash_Keyword;
@@ -60,6 +63,9 @@ public class Bash_Function extends TokenChooser
 
 		public @SKIP CallMetrics _callMetrics = null;
 		public @SKIP ArgumentsMetrics _argumentsMetrics = null;
+
+		// The names of $1, $2, ... in the new function
+		private @SKIP ArrayList<String> _paramNames = new ArrayList<String>();
 
 		// Bash has a strange way of returning values
 		public @SKIP int _exitStatus = 0;
@@ -111,6 +117,86 @@ public class Bash_Function extends TokenChooser
 			return false;
 		}
 
+		// The name of $1, $2, ... in the new function
+		public String paramName(int n)
+		{
+			if (n <= _paramNames.size())
+			{
+				return _paramNames.get(n - 1);
+			}
+			return Bash_Program.targetName(Integer.toString(n));
+		}
+
+		// How many times is this variable assigned in these statements?
+		private static int countAssignments(TokenList<Bash_Element> stmts, String name)
+		{
+			int count = 0;
+			for (Bash_Element elt : stmts._elements)
+			{
+				AbstractToken which = elt.element.getWhich();
+				if (which instanceof Bash_Assignment)
+				{
+					if (((Bash_Assignment) which).variable.id.getValue().equals(name)) count++;
+				}
+				else if (which instanceof Bash_IfStatement)
+				{
+					Bash_IfStatement ifStmt = (Bash_IfStatement) which;
+					count += countAssignments(ifStmt.statements, name);
+					if (ifStmt.elseIfBlock != null)
+					{
+						for (Bash_If_Elif elif : ifStmt.elseIfBlock._elements)
+						{
+							count += countAssignments(elif.statements, name);
+						}
+					}
+					if (ifStmt.elseBlock != null && ifStmt.elseBlock.isPresent())
+					{
+						count += countAssignments(ifStmt.elseBlock.statements, name);
+					}
+				}
+				else if (which instanceof Bash_WhileStatement)
+				{
+					count += countAssignments(((Bash_WhileStatement) which).statements, name);
+				}
+				else if (which instanceof Bash_ForStatement)
+				{
+					Bash_ForStatement forStmt = (Bash_ForStatement) which;
+					if (forStmt.id.getValue().equals(name)) count++;
+					count += countAssignments(forStmt.statements, name);
+				}
+			}
+			return count;
+		}
+
+		// A function that starts with name=$1 gets a parameter called 'name'
+		private void findParamNames(int numParams)
+		{
+			_paramNames.clear();
+			for (int i = 1; i <= numParams; i++)
+			{
+				_paramNames.add(Bash_Program.targetName(Integer.toString(i)));
+			}
+
+			for (Bash_Element elt : statements._elements)
+			{
+				AbstractToken which = elt.element.getWhich();
+				if (which instanceof Bash_Comment) continue;
+				if (!(which instanceof Bash_Assignment)) break;
+				Bash_Assignment asg = (Bash_Assignment) which;
+				AbstractToken value = asg.what.getWhich();
+				if (!(value instanceof Bash_Expression)) break;
+				if (!(((Bash_Expression) value).getWhich() instanceof Bash_DollarNumber)) break;
+
+				int n = Integer.parseInt(((Bash_DollarNumber) ((Bash_Expression) value).getWhich()).number.getValue());
+				String name = asg.variable.id.getValue();
+				if (n <= numParams && countAssignments(statements, name) == 1 && Bash_Program.isLocalVariable(name))
+				{
+					_paramNames.set(n - 1, name);
+					asg._isParameter = true;
+				}
+			}
+		}
+
 		// The new function returns what 'echo' wrote, and sets the global exit status
 		@Override
 		public void transformFunction(EagleTransformer transformer,
@@ -123,13 +209,11 @@ public class Bash_Function extends TokenChooser
 
 			// Bash has no declared parameters, only $1, $2, ...
 			ArrayList<TypeEnum> argTypes = transformer.findArgumentsMetric(id);
-			if (argTypes != null)
+			findParamNames(argTypes == null ? 0 : argTypes.size());
+			for (int i = 0; i < _paramNames.size(); i++)
 			{
-				for (int i = 0; i < argTypes.size(); i++)
-				{
-					AbstractType paramType = generator.transformType(argTypes.get(i), null, id);
-					generator.addMethodParameter(paramType, Bash_Program.targetName(Integer.toString(i + 1)));
-				}
+				AbstractType paramType = generator.transformType(argTypes.get(i), null, id);
+				generator.addMethodParameter(paramType, _paramNames.get(i));
 			}
 
 			AbstractStatement globalStmt = generator.newGlobalVariable(Bash_Program.EXIT_STATUS, this);
@@ -170,7 +254,7 @@ public class Bash_Function extends TokenChooser
 				TypeEnum typ = met.uniqueType();
 				String name = Bash_Program.targetName(met._symbolName);
 				if (typ != TypeEnum.VOID && Bash_Program.isLocalVariable(met._symbolName)
-						&& !generator.isKnownConstant(name))
+						&& !generator.isKnownConstant(name) && !_paramNames.contains(name))
 				{
 					AbstractType absType = generator.transformType(typ, null, this);
 					AbstractStatement dataStmt = generator.newDataDeclaration(StaticEnum.NONE,

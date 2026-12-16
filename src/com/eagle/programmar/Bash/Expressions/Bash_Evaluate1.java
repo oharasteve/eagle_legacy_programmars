@@ -4,6 +4,7 @@
 package com.eagle.programmar.Bash.Expressions;
 
 import com.eagle.generate.EagleGenerator;
+import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.Bash.Bash_Element;
@@ -44,6 +45,7 @@ public class Bash_Evaluate1 extends PrimaryOperator implements EagleRunnable, Ea
 			throw new RuntimeException("Unable to capture the output of " + which);
 		}
 		AbstractExpression call = ((Bash_FunctionCall) which).transformCall(transformer, generator);
-		return generator.newTrimFunction(call, this);
+		AbstractExpression trimmed = generator.newTrimFunction(call, this);
+		return generator.newStringFunction(TypeEnum.STRING, trimmed, this);
 	}
 }

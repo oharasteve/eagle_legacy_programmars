@@ -36,6 +36,9 @@ public class Bash_Assignment extends TokenSequence
 	public @S(40) Bash_PunctuationChoice equals = new Bash_PunctuationChoice("=", "+=", "-=");
 	public @S(50) @OPT Bash_AssignWhat what;
 
+	// name=$1 at the start of a function, which names the parameter instead
+	public @SKIP boolean _isParameter = false;
+
 	public static class Bash_AssignWhat extends TokenChooser
 	{
 		public @CHOICE Bash_Expression XXvalue;
@@ -93,6 +96,10 @@ public class Bash_Assignment extends TokenSequence
 	public AbstractStatement transformStatement(EagleTransformer transformer,
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
+		if (_isParameter)
+		{
+			return null;
+		}
 		if (!(what.getWhich() instanceof Bash_Expression))
 		{
 			throw new RuntimeException("Unexpected assignment variable: " + what.getWhich());
