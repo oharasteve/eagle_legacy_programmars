@@ -26,6 +26,7 @@ import com.eagle.programmar.Javascript.Javascript_FunctionParameters;
 import com.eagle.programmar.Javascript.Javascript_FunctionParameters.Javascript_FunctionParameter;
 import com.eagle.programmar.Javascript.Javascript_Pattern;
 import com.eagle.programmar.Javascript.Javascript_Statement;
+import com.eagle.programmar.Javascript.Javascript_Variable;
 import com.eagle.programmar.Javascript.Expressions.Javascript_ClassExpr;
 import com.eagle.programmar.Javascript.Expressions.Javascript_EllipsisExpr;
 import com.eagle.programmar.Javascript.Functions.Javascript_FunctionExpr;
@@ -135,6 +136,10 @@ public final class JsRuntime
 
 	private void profile(AbstractToken token, String name, EagleValue value)
 	{
+		// An assignment to a plain name is recorded against its identifier, so the engine's table
+		// moves it to the declaration, where the generators look for the variable's type.
+		if (token instanceof Javascript_Variable && !has(((Javascript_Variable) token).qualifiers))
+			token = ((Javascript_Variable) token).firstId.getWhich();
 		try
 		{
 			interpreter.setSymbol(token, name, JsValues.of(value));
