@@ -5,6 +5,7 @@ package com.eagle.programmar.Java;
 
 import com.eagle.programmar.Java.Expressions.Java_AdditiveExpression;
 import com.eagle.programmar.Java.Expressions.Java_AnnotationInvocation;
+import com.eagle.programmar.Java.Expressions.Java_ArrayLengthExpression;
 import com.eagle.programmar.Java.Expressions.Java_AssignmentExpression;
 import com.eagle.programmar.Java.Expressions.Java_BitwiseExpression;
 import com.eagle.programmar.Java.Expressions.Java_BitwiseNotExpression;
@@ -45,6 +46,7 @@ import com.eagle.programmar.Java.Methods.Java_EqualsMethod;
 import com.eagle.programmar.Java.Methods.Java_IndexOfMethod;
 import com.eagle.programmar.Java.Methods.Java_LengthMethod;
 import com.eagle.programmar.Java.Methods.Java_StartsWithMethod;
+import com.eagle.programmar.Java.Methods.Java_StripMethod;
 import com.eagle.programmar.Java.Methods.Java_SubstringMethod;
 import com.eagle.programmar.Java.Methods.Java_ToStringMethod;
 import com.eagle.programmar.Java.Methods.Java_ToUpperCaseMethod;
@@ -121,6 +123,7 @@ public class Java_Expression extends PrecedenceChooser implements AbstractExpres
 	// Binary expressions
 
 	public @P(1000) Java_SubscriptExpression subscriptExpression;
+	public @P(1005) Java_StripMethod stripMethod;
 	public @P(1010) Java_EqualsMethod equalsMethod;
 	public @P(1020) Java_ToUpperCaseMethod toUpperCaseMethod;
 	public @P(1030) Java_LengthMethod lengthMethod;
@@ -130,6 +133,7 @@ public class Java_Expression extends PrecedenceChooser implements AbstractExpres
 	public @P(1070) Java_SubstringMethod substringMethod;
 	public @P(1080) Java_IndexOfMethod indexOfMethod;
 	public @P(1090) Java_ToStringMethod toStringMethod;
+	public @P(1095) Java_ArrayLengthExpression arrayLengthExpression;
 	public @P(1100) Java_SubfieldExpression subfield;
 	public @P(1110) Java_ColonColon colonColon;
 	public @P(1120) Java_ColonColonNew colonColonNew;

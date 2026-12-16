@@ -11,17 +11,20 @@ import com.eagle.programmar.Java.Java_Generator;
 import com.eagle.programmar.Java.Java_Variable;
 import com.eagle.programmar.Java.Terminals.Java_Keyword;
 import com.eagle.tokens.AbstractToken;
-import com.eagle.tokens.PrimaryOperator;
+import com.eagle.programmar.Java.Expressions.Java_VariableExpression;
+import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationPeriod;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
 
-public class Java_IndexOfMethod extends PrimaryOperator
+// Shane branch, Dec 2026: a precedence operator now, as startsWith is; as a primary it never
+// matched, because the plain variable before the dot is always matched first.
+public class Java_IndexOfMethod extends PrecedenceOperator
 		implements EagleRunnable
 {
-	public @S(10) Java_Variable string;
+	public @S(10) Java_Expression string = new Java_Expression(this, AllowedPrecedence.ATLEAST);
 	public @S(20) @NOSPACE PunctuationPeriod dot;
 	public @S(30) @NOSPACE Java_Keyword INDEXOF = new Java_Keyword("indexOf");
 	public @S(40) @NOSPACE PunctuationLeftParen leftParen;
@@ -42,7 +45,7 @@ public class Java_IndexOfMethod extends PrimaryOperator
 		String patt = interpreter.getStrValue(pattern);
 		if (scExpr != null && scExpr.isPresent())
 		{
-			int sc = interpreter.getIntValue(scExpr);
+			int sc = interpreter.getIntValue(scExpr.start);
 			interpreter.pushInt(str.indexOf(patt, sc));
 		}
 		else
@@ -55,7 +58,9 @@ public class Java_IndexOfMethod extends PrimaryOperator
 			Java_Expression sc, SubstringSCEnum whichSC, AbstractToken source)
 	{
 		Java_IndexOfMethod indexMeth = new Java_IndexOfMethod();
-		indexMeth.string = str;
+		Java_VariableExpression varExpr = new Java_VariableExpression();
+		varExpr.variable = str;
+		indexMeth.string = Java_Generator.wrapExpression(varExpr);
 		indexMeth.dot = new PunctuationPeriod();
 		indexMeth.leftParen = new PunctuationLeftParen();
 		indexMeth.pattern = patt;
