@@ -3,17 +3,27 @@
 
 package com.eagle.programmar.AWK.Statements;
 
+import com.eagle.interpret.EagleInterpreter;
+import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.AWK.AWK_ArgumentList;
+import com.eagle.programmar.AWK.Functions.AWK_SplitFunction;
 import com.eagle.programmar.AWK.Terminals.AWK_KeywordChoice;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractStatement;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
 
-public class AWK_SplitStatement extends TokenSequence implements AbstractStatement
+public class AWK_SplitStatement extends TokenSequence implements AbstractStatement, EagleRunnable
 {
 	public @S(10) @DOC("#index-split_0028_0029-function-1") AWK_KeywordChoice SPLIT = new AWK_KeywordChoice("split");
 	public @S(20) PunctuationLeftParen leftParen;
 	public @S(30) AWK_ArgumentList argList;
 	public @S(40) PunctuationRightParen rightParen;
+
+	// Added on the shane branch, Dec 2026: runs as the function does, the result discarded
+	@Override
+	public void interpret(EagleInterpreter interpreter)
+	{
+		AWK_SplitFunction.split(interpreter, argList);
+	}
 }

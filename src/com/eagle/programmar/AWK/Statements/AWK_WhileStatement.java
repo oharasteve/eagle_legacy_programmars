@@ -13,7 +13,9 @@ import com.eagle.metrics.ForLoopMetrics;
 import com.eagle.programmar.AWK.AWK_Action;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.AWK_Statements.AWK_Statement;
+import com.eagle.programmar.AWK.Terminals.AWK_EndOfLine;
 import com.eagle.programmar.AWK.Terminals.AWK_Keyword;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -32,6 +34,7 @@ public class AWK_WhileStatement extends TokenSequence
 	public @S(20) PunctuationLeftParen leftParen;
 	public @S(30) AWK_Expression condition;
 	public @S(40) PunctuationRightParen rightParen;
+	public @S(45) @OPT AWK_EndOfLine eoln; // Added on the shane branch, Dec 2026
 	public @S(50) AWK_WhileBlock whileStatement;
 
 	public static class AWK_WhileBlock extends TokenChooser
@@ -54,7 +57,7 @@ public class AWK_WhileStatement extends TokenSequence
 		Eagle_Statement_Result result = Eagle_Statement_Result.NORMAL;
 		while (true)
 		{
-			boolean keepGoing = interpreter.getBoolValue(condition);
+			boolean keepGoing = AWK_Value.getBool(interpreter, condition);
 			if (!keepGoing) break;
 
 			metric.iterate();

@@ -10,6 +10,7 @@ import com.eagle.math.EagleValue;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.AWK_Function;
 import com.eagle.programmar.AWK.Terminals.AWK_Keyword;
+import com.eagle.programmar.AWK.Values.AWK_Uninitialized;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -23,7 +24,7 @@ public class AWK_ReturnStatement extends TokenSequence
 		implements EagleRunnableWithResult, AbstractStatement,
 		EagleTransformableStatement
 {
-	public @S(10) AWK_Keyword RETURN = new AWK_Keyword("RETURN");
+	public @S(10) AWK_Keyword RETURN = new AWK_Keyword("return");
 	public @S(20) @OPT AWK_Expression expr;
 
 	@Override
@@ -46,6 +47,11 @@ public class AWK_ReturnStatement extends TokenSequence
 			}
 
 			interpreter.pushEagleValue(val);
+		}
+		else
+		{
+			// A function always gives a value; without one it is untyped
+			interpreter.pushEagleValue(new AWK_Uninitialized());
 		}
 		return Eagle_Statement_Result.RETURN;
 	}

@@ -11,6 +11,7 @@ import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator2Metrics;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.Terminals.AWK_PunctuationChoice;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -34,34 +35,12 @@ public class AWK_MultiplicativeExpression extends PrecedenceOperator
 		EagleValue leftValue = interpreter.getEagleValue(left);
 		EagleValue rightValue = interpreter.getEagleValue(right);
 		String oper = operator.toString();
-
 		if (_metrics == null)
 		{
 			_metrics = new Operator2Metrics(interpreter._metrics, operator, oper);
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
-
-		int leftInt = leftValue.forceIntegerValue();
-		int rightInt = rightValue.forceIntegerValue();
-		switch (oper)
-		{
-		case "*":
-			interpreter.pushInt(leftInt * rightInt);
-			return;
-		case "/":
-			if (leftInt % rightInt == 0)
-			{
-				interpreter.pushInt(leftInt / rightInt);
-				return;
-			}
-			interpreter.pushDouble(leftInt / (double) rightInt);
-			return;
-		case "%":
-			interpreter.pushInt(leftInt % rightInt);
-			return;
-		default:
-			throw new RuntimeException("Unexpected multiplicative operator: " + oper);
-		}
+		interpreter.pushEagleValue(AWK_Value.arithmetic(oper, leftValue, rightValue));
 	}
 
 	@Override

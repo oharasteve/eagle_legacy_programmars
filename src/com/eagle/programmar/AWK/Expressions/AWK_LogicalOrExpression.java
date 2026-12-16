@@ -10,6 +10,7 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.Terminals.AWK_EndOfLine;
 import com.eagle.programmar.AWK.Terminals.AWK_Punctuation;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -29,7 +30,7 @@ public class AWK_LogicalOrExpression extends PrecedenceOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		boolean leftValue = interpreter.getBoolValue(left);
+		boolean leftValue = AWK_Value.getBool(interpreter, left);
 		if (leftValue)
 		{
 			// Short circuit, don't bother with RHS
@@ -37,7 +38,7 @@ public class AWK_LogicalOrExpression extends PrecedenceOperator
 		}
 		else
 		{
-			boolean rightValue = interpreter.getBoolValue(right);
+			boolean rightValue = AWK_Value.getBool(interpreter, right);
 			interpreter.pushBool(rightValue);
 		}
 	}

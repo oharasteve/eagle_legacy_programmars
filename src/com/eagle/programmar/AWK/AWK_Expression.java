@@ -6,9 +6,9 @@ package com.eagle.programmar.AWK;
 import com.eagle.programmar.AWK.Expressions.AWK_AdditiveExpression;
 import com.eagle.programmar.AWK.Expressions.AWK_AssignmentExpression;
 import com.eagle.programmar.AWK.Expressions.AWK_CallFunction;
-import com.eagle.programmar.AWK.Expressions.AWK_ConcatenationExpression;
 import com.eagle.programmar.AWK.Expressions.AWK_DollarParensExpression;
 import com.eagle.programmar.AWK.Expressions.AWK_GetLine;
+import com.eagle.programmar.AWK.Expressions.AWK_ImplicitConcatExpression;
 import com.eagle.programmar.AWK.Expressions.AWK_InExpression;
 import com.eagle.programmar.AWK.Expressions.AWK_LogicalAndExpression;
 import com.eagle.programmar.AWK.Expressions.AWK_LogicalNotExpression;
@@ -29,7 +29,9 @@ import com.eagle.programmar.AWK.Expressions.AWK_VariableExpression;
 import com.eagle.programmar.AWK.Functions.AWK_BuiltinFunction;
 import com.eagle.programmar.AWK.Functions.AWK_IntFunction;
 import com.eagle.programmar.AWK.Functions.AWK_LengthFunction;
+import com.eagle.programmar.AWK.Functions.AWK_SplitFunction;
 import com.eagle.programmar.AWK.Functions.AWK_SprintfFunction;
+import com.eagle.programmar.AWK.Functions.AWK_SubFunction;
 import com.eagle.programmar.AWK.Functions.AWK_SubstrFunction;
 import com.eagle.programmar.AWK.Terminals.AWK_Number;
 import com.eagle.tokens.PrecedenceChooser;
@@ -48,6 +50,13 @@ public class AWK_Expression extends PrecedenceChooser
 	public AWK_Expression(PrecedenceOperator token, AllowedPrecedence allowed)
 	{
 		super(_operators, allowed, token.getClass());
+	}
+
+	// Added on the shane branch, Dec 2026: for the operand of a unary operator, which binds
+	// less tightly than ^ and more tightly than * / %
+	public AWK_Expression(Class<? extends PrecedenceOperator> cls, AllowedPrecedence allowed)
+	{
+		super(_operators, allowed, cls);
 	}
 
 	//
@@ -70,7 +79,6 @@ public class AWK_Expression extends PrecedenceChooser
 	public @P(140) AWK_PostIncrementExpression postIncrementExpression;
 	public @P(150) AWK_NegativeExpression negativeExpression;
 	public @P(160) AWK_LogicalNotExpression notExpression;
-	public @P(170) AWK_ConcatenationExpression concateationExpression; // Has to precede vars and strings
 	public @P(180) AWK_VariableExpression variableExpression;
 	public @P(190) AWK_String string;
 	public @P(200) AWK_IntFunction intFunction;
@@ -78,6 +86,8 @@ public class AWK_Expression extends PrecedenceChooser
 	public @P(220) AWK_SprintfFunction sprintfFunction;
 	public @P(230) AWK_SubstrFunction substrFunction;
 	public @P(240) AWK_BuiltinFunction builtinFunction;
+	public @P(245) AWK_SplitFunction splitFunction;
+	public @P(247) AWK_SubFunction subFunction;
 	public @P(250) AWK_ParenthesizedExpression parenthesizedExpression;
 	public @P(260) AWK_DollarParensExpression dollarParensExpression;
 
@@ -88,6 +98,7 @@ public class AWK_Expression extends PrecedenceChooser
 	public @P(1010) AWK_PowerExpression powerExpression;
 	public @P(1020) AWK_MultiplicativeExpression multiplicativeExpression;
 	public @P(1030) AWK_AdditiveExpression additiveExpression;
+	public @P(1035) AWK_ImplicitConcatExpression implicitConcatExpression;
 	public @P(1040) AWK_RelationalExpression relationalExpression;
 	public @P(1050) AWK_RegularExpression regularExpression;
 	public @P(1060) AWK_InExpression inExpression;

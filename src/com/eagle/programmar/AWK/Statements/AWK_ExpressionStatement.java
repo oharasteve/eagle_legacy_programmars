@@ -23,7 +23,8 @@ public class AWK_ExpressionStatement extends TokenSequence
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		interpreter.tryToInterpret(expr);
+		// Every expression leaves one value on the runtime stack; a statement discards it
+		interpreter.getEagleValue(expr);
 	}
 
 	@Override

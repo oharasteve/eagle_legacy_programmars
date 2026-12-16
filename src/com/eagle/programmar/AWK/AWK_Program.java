@@ -12,8 +12,11 @@ import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.metrics.AssignMetrics;
+import com.eagle.programmar.AWK.Statements.AWK_ExitStatement.AWK_ExitException;
 import com.eagle.programmar.AWK.Terminals.AWK_Comment;
 import com.eagle.programmar.AWK.Terminals.AWK_EndOfLine;
+import com.eagle.programmar.AWK.Terminals.AWK_KeywordChoice;
+import com.eagle.programmar.AWK.Values.AWK_Output;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenList;
@@ -39,6 +42,14 @@ public class AWK_Program extends AbstractLanguage
 	public String getDocRoot()
 	{
 		return "https://www.gnu.org/software/gawk/manual/gawk.html";
+	}
+
+	// Added on the shane branch, Dec 2026: a comparison in AWK is the number 1 or 0
+	@Override
+	public String booleanName(boolean flag)
+	{
+		if (flag) return "1";
+		return "0";
 	}
 
 	public @S(10) TokenList<AWK_Element> elements;
@@ -70,16 +81,65 @@ public class AWK_Program extends AbstractLanguage
 			}
 		}
 
-		// Second pass, execute the program
+		// Second pass, execute the program: the BEGIN actions, then (if there are other rules)
+		// the input records, then the END actions. exit skips to the END actions; exit in an
+		// END action stops at once.
+		try
+		{
+			runCommands(interpreter, "BEGIN");
+			for (AWK_Element element : elements._elements)
+			{
+				AbstractToken which = element.getWhich();
+				if (which instanceof AWK_Command && !pattern((AWK_Command) which).equalsIgnoreCase("BEGIN"))
+				{
+					throw new RuntimeException(
+							"Rules other than BEGIN read input records, which are not supported (exit in BEGIN skips them)");
+				}
+			}
+			AWK_Output.closeAll(interpreter);
+			return;
+		}
+		catch (AWK_ExitException ex)
+		{
+			if (ex._exitCode != null) interpreter._exitCode = ex._exitCode.intValue();
+		}
+		try
+		{
+			runCommands(interpreter, "END");
+		}
+		catch (AWK_ExitException ex)
+		{
+			if (ex._exitCode != null) interpreter._exitCode = ex._exitCode.intValue();
+		}
+		finally
+		{
+			AWK_Output.closeAll(interpreter);
+		}
+	}
+
+	// Added on the shane branch, Dec 2026 (before, every action ran once, in order)
+	private void runCommands(EagleInterpreter interpreter, String which)
+	{
 		for (AWK_Element element : elements._elements)
 		{
-			AbstractToken which = element.getWhich();
-			if (which instanceof AWK_Command)
+			AbstractToken token = element.getWhich();
+			if (token instanceof AWK_Command && pattern((AWK_Command) token).equalsIgnoreCase(which))
 			{
-				AWK_Command cmd = (AWK_Command) which;
-				interpreter.tryToInterpret(cmd.action);
+				interpreter.tryToInterpret(((AWK_Command) token).action);
 			}
 		}
+	}
+
+	// BEGIN, END, or "" for a rule that runs on each input record
+	private static String pattern(AWK_Command cmd)
+	{
+		if (cmd.condition == null || !cmd.condition.isPresent()) return "";
+		AWK_Condition cond = cmd.condition.getPrimaryElement(0);
+		if (cond.getWhich() instanceof AWK_KeywordChoice)
+		{
+			return ((AWK_KeywordChoice) cond.getWhich()).getValue();
+		}
+		return "";
 	}
 
 	@Override

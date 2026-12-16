@@ -16,8 +16,10 @@ import com.eagle.programmar.AWK.AWK_ArgumentList;
 import com.eagle.programmar.AWK.AWK_ArgumentList.AWK_MoreArguments;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.AWK_Function;
+import com.eagle.programmar.AWK.AWK_Variable;
 import com.eagle.programmar.AWK.Symbols.AWK_Identifier_Reference;
 import com.eagle.programmar.AWK.Symbols.AWK_Parameter_Definition;
+import com.eagle.programmar.AWK.Values.AWK_Uninitialized;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -50,36 +52,51 @@ public class AWK_CallFunction extends PrimaryOperator
 		AWK_Function func = (AWK_Function) fn;
 
 		// Doesn't do much, just set metrics
-		interpreter.tryToInterpret(func);
+		func.prepareMetrics(interpreter);
 
-		// Make sure the function args match up
-		ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
-		int argCount = 0;
+		// Evaluate the arguments here, in the caller's scope, before any parameter is set
+		ArrayList<AWK_Expression> argExprs = new ArrayList<AWK_Expression>();
 		if (argList != null && argList.isPresent())
 		{
-			argCount = 1;
-			if (argList.more != null) argCount += argList.more.size();
-			int paramCount = func.parameters.params.getPrimaryCount();
-			if (argCount != paramCount)
+			argExprs.add(argList.expr);
+			if (argList.more != null)
 			{
-				throw new RuntimeException(
-						"Function " + name + " expects #args = " + paramCount + ", but was given " + argCount);
+				for (AWK_MoreArguments more : argList.more._elements)
+				{
+					argExprs.add(more.expr);
+				}
 			}
+		}
+		int paramCount = 0;
+		if (func.parameters.params != null && func.parameters.params.isPresent())
+		{
+			paramCount = func.parameters.params.getPrimaryCount();
+		}
+		int argCount = argExprs.size();
+		if (argCount > paramCount)
+		{
+			throw new RuntimeException(
+					"Function " + name + " expects #args = " + paramCount + ", but was given " + argCount);
+		}
+		ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
+		ArrayList<EagleValue> argValues = new ArrayList<EagleValue>();
+		for (AWK_Expression arg : argExprs)
+		{
+			EagleValue val = argumentValue(interpreter, arg);
+			argValues.add(val);
+			argTypes.add(val.getType());
+		}
 
+		// Parameters past the arguments are the function's local variables, and start out untyped.
+		// A function without parameters has no scope of its own.
+		if (paramCount > 0)
+		{
 			interpreter.callingFunction(name, func);
-
-			// Now assign all the parameters
-			AWK_Expression arg = argList.expr;
-			for (int i = 0; i < argCount; i++)
+			for (int i = 0; i < paramCount; i++)
 			{
 				AWK_Parameter_Definition param = func.parameters.params.getPrimaryElement(i);
-				EagleValue val = interpreter.getEagleValue(arg);
+				EagleValue val = (i < argCount) ? argValues.get(i) : new AWK_Uninitialized();
 				interpreter.setSymbol(param, param.getValue(), val);
-				argTypes.add(val.getType());
-				if (i < argCount - 1)
-				{
-					arg = argList.more._elements.get(i).expr;
-				}
 			}
 		}
 
@@ -87,19 +104,51 @@ public class AWK_CallFunction extends PrimaryOperator
 		long startTime = System.nanoTime();
 
 		// And transfer control to the function
-		for (AWK_StatementOrComment stmt : func.body.elements._elements)
+		Eagle_Statement_Result result = Eagle_Statement_Result.NORMAL;
+		try
 		{
-			Eagle_Statement_Result result = interpreter.tryToInterpret(stmt);
-			if (result != Eagle_Statement_Result.NORMAL) break;
+			for (AWK_StatementOrComment stmt : func.body.elements._elements)
+			{
+				result = interpreter.tryToInterpret(stmt);
+				if (result != Eagle_Statement_Result.NORMAL) break;
+			}
+		}
+		finally
+		{
+			// Now remove all those parameters, even when exit stops the program
+			if (paramCount > 0)
+			{
+				interpreter.completedFunction(name, func);
+			}
 		}
 
-		// The result was already put on the runtime stack
+		// A return statement put the result on the runtime stack; falling off the end returns nothing
+		if (result != Eagle_Statement_Result.RETURN)
+		{
+			interpreter.pushEagleValue(new AWK_Uninitialized());
+		}
+
 		long elapsedTime = System.nanoTime() - startTime;
 		func._callMetrics.addCallFrom(this, elapsedTime);
 		func._argumentsMetrics.calledWith(argTypes);
+	}
 
-		// Now remove all those parameters
-		interpreter.completedFunction(name, func);
+	// Scalars are passed by value. An array is passed by reference, and so is a variable that
+	// is still untyped: if the function makes it an array, the caller's variable is that array.
+	private static EagleValue argumentValue(EagleInterpreter interpreter, AWK_Expression arg)
+	{
+		if (arg.getWhich() instanceof AWK_VariableExpression)
+		{
+			AWK_Variable var = ((AWK_VariableExpression) arg.getWhich()).variable;
+			String varName = var.id.getValue();
+			if (!var.hasSubscript() && !varName.equalsIgnoreCase("true") && !varName.equalsIgnoreCase("false"))
+			{
+				return var.untyped(interpreter, var); // The same object, so an array or untyped variable is shared
+			}
+		}
+		EagleValue val = interpreter.getEagleValue(arg);
+		if (val instanceof AWK_Uninitialized) return new AWK_Uninitialized();
+		return val;
 	}
 
 	@Override

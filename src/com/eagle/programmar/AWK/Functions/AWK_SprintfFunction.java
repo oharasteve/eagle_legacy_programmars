@@ -9,10 +9,14 @@ import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.programmar.AWK.AWK_ArgumentList;
+import com.eagle.programmar.AWK.AWK_ArgumentList.AWK_MoreArguments;
 import com.eagle.programmar.AWK.Terminals.AWK_Keyword;
 import com.eagle.programmar.AWK.Terminals.AWK_LiteralExpression;
+import com.eagle.programmar.AWK.Values.AWK_Format;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -40,7 +44,21 @@ public class AWK_SprintfFunction extends PrimaryOperator
 		{
 			_metrics = new ArgumentsMetrics(interpreter._metrics, SPRINTF.getValue(), SPRINTF);
 		}
-		String val = AWK_LiteralExpression.interpret(interpreter, argList, _metrics);
+		// Formatted as C's printf formats; the runtime profile records the type of each argument
+		String fmt = AWK_Value.toStr(interpreter.getEagleValue(argList.expr));
+		ArrayList<EagleValue> vals = new ArrayList<EagleValue>();
+		ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
+		if (argList.more != null)
+		{
+			for (AWK_MoreArguments more : argList.more._elements)
+			{
+				EagleValue v = interpreter.getEagleValue(more.expr);
+				vals.add(v);
+				argTypes.add(v.getType());
+			}
+		}
+		_metrics.calledWith(argTypes);
+		String val = AWK_Format.sprintf(fmt, vals.toArray(new EagleValue[0]));
 		interpreter.pushStr(val);
 	}
 

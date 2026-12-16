@@ -6,8 +6,10 @@ package com.eagle.programmar.AWK.Expressions;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.AWK.AWK_Expression;
 import com.eagle.programmar.AWK.Terminals.AWK_PunctuationChoice;
+import com.eagle.programmar.AWK.Values.AWK_Value;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -26,9 +28,9 @@ public class AWK_PowerExpression extends PrecedenceOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		int leftValue = interpreter.getIntValue(left);
-		int rightValue = interpreter.getIntValue(right);
-		interpreter.pushInt((int) Math.round(Math.pow(leftValue, rightValue)));
+		EagleValue leftValue = interpreter.getEagleValue(left);
+		EagleValue rightValue = interpreter.getEagleValue(right);
+		interpreter.pushEagleValue(AWK_Value.arithmetic("^", leftValue, rightValue));
 	}
 
 	@Override
