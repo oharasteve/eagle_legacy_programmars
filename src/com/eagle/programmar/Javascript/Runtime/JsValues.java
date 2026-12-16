@@ -222,7 +222,14 @@ public final class JsValues
 		if (Double.isInfinite(d)) return d > 0 ? "Infinity" : "-Infinity";
 		if (d == Math.rint(d) && Math.abs(d) < 1e21) return String.valueOf((long) d);
 		String s = String.valueOf(d);
-		return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
+		int e = s.indexOf('E');
+		if (e < 0) return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
+		// Java writes 1.23456785E7 and 1.0E21; JavaScript writes 12345678.5 and 1e+21 (Dec 2026)
+		if (Math.abs(d) >= 1e-7 && Math.abs(d) < 1e21) return new java.math.BigDecimal(s).stripTrailingZeros().toPlainString();
+		String mantissa = s.substring(0, e);
+		if (mantissa.endsWith(".0")) mantissa = mantissa.substring(0, mantissa.length() - 2);
+		int exponent = Integer.parseInt(s.substring(e + 1));
+		return mantissa + "e" + (exponent > 0 ? "+" : "") + exponent;
 	}
 
 	public static String join(EagleArray a, String sep)

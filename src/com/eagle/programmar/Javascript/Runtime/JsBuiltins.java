@@ -78,7 +78,7 @@ public final class JsBuiltins
 		g.define("JSON", json);
 
 		JsFunction number = fn("Number", (in, t, args) -> JsValues.num(n(args, 0)));
-		number.statics.set("isInteger", fn("isInteger", (in, t, args) -> JsValues.bool(JsValues.isNumber(a(args, 0)) && n(args, 0) == Math.rint(n(args, 0)))));
+		number.statics.set("isInteger", fn("isInteger", (in, t, args) -> JsValues.bool(JsValues.isNumber(a(args, 0)) && !Double.isInfinite(n(args, 0)) && n(args, 0) == Math.rint(n(args, 0)))));
 		number.statics.set("parseInt", fn("parseInt", (in, t, args) -> parseInt(args)));
 		number.statics.set("parseFloat", fn("parseFloat", (in, t, args) -> JsValues.num(n(args, 0))));
 		g.define("Number", number);
