@@ -3,6 +3,9 @@
 
 package com.eagle.programmar.Go.Expressions;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.RelationalEnum;
 import com.eagle.interpret.EagleInterpreter;
@@ -41,6 +44,28 @@ public class Go_RelationalExpression extends PrecedenceOperator
 			_metrics = new Operator2Metrics(interpreter._metrics, operator, oper);
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
+
+		// Added on the shane branch, Dec 2026: strings are ordered byte by byte, as in Go
+		if (leftValue.isString() && rightValue.isString())
+		{
+			int cmp = Arrays.compareUnsigned(leftValue.forceStringValue().getBytes(StandardCharsets.UTF_8),
+					rightValue.forceStringValue().getBytes(StandardCharsets.UTF_8));
+			switch (oper)
+			{
+			case "<":
+				interpreter.pushBool(cmp < 0);
+				return;
+			case "<=":
+				interpreter.pushBool(cmp <= 0);
+				return;
+			case ">":
+				interpreter.pushBool(cmp > 0);
+				return;
+			case ">=":
+				interpreter.pushBool(cmp >= 0);
+				return;
+			}
+		}
 
 		int leftInt = leftValue.forceIntegerValue();
 		int rightInt = rightValue.forceIntegerValue();
