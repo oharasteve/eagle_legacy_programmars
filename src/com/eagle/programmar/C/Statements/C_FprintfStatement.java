@@ -54,10 +54,10 @@ public class C_FprintfStatement extends TokenSequence
 		switch (STDOUT.toString())
 		{
 		case "stdout":
-			System.out.println(val);
+			System.out.print(val); // fprintf adds no newline
 			return;
 		case "stderr":
-			System.err.println(val);
+			System.err.print(val);
 			return;
 		}
 	}

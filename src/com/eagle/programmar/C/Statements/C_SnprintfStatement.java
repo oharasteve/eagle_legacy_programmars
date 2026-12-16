@@ -11,10 +11,14 @@ import com.eagle.generate.SubscriptEnum;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.math.EagleString;
+import com.eagle.math.EagleValue;
 import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.programmar.C.C_Expression;
 import com.eagle.programmar.C.C_Variable;
+import com.eagle.programmar.C.Runtime.C_Library;
+import com.eagle.programmar.C.Runtime.C_Runtime;
+import com.eagle.programmar.C.Runtime.C_Runtime.C_Lvalue;
+import com.eagle.programmar.C.Runtime.C_Runtime.C_SymbolLvalue;
 import com.eagle.programmar.C.Symbols.C_Identifier_Reference;
 import com.eagle.programmar.C.Terminals.C_Keyword;
 import com.eagle.programmar.C.Terminals.C_LiteralExpression;
@@ -56,14 +60,14 @@ public class C_SnprintfStatement extends TokenSequence
 		}
 		String value = C_LiteralExpression.interpret(interpreter, argList, _metrics);
 
-		AbstractToken which = variable.firstId.getWhich();
-		if (!(which instanceof C_Identifier_Reference))
-		{
-			throw new RuntimeException("Unable to handle " + which + " now");
-		}
-		C_Identifier_Reference id = (C_Identifier_Reference) which;
-
-		interpreter.setSymbol(variable, id.getValue(), new EagleString(value));
+		// Writes at most maxnc-1 chars and a NUL into the array the variable points to,
+		// where the caller sees them
+		C_Runtime runtime = C_Runtime.of(interpreter);
+		C_Lvalue target = runtime.lvalueOf(variable, variable);
+		EagleValue array = target.get();
+		int n = C_Runtime.toInt(interpreter.getEagleValue(maxnc));
+		C_Library.snprintf(C_Runtime.decay(array), n, value);
+		if (target instanceof C_SymbolLvalue) target.set(array); // The profile sees the variable assigned
 	}
 
 	@Override

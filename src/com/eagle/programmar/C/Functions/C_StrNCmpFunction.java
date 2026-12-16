@@ -10,8 +10,11 @@ import com.eagle.generate.SubstringSCEnum;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.programmar.C.C_Expression;
+import com.eagle.programmar.C.Runtime.C_Library;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Terminals.C_Keyword;
 import com.eagle.programmar.C.Terminals.C_PunctuationChoice;
 import com.eagle.tokens.PrimaryOperator;
@@ -42,20 +45,25 @@ public class C_StrNCmpFunction extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		String left = interpreter.getStrValue(str1);
-		String right = interpreter.getStrValue(str2);
-		int nc = interpreter.getIntValue(ncExpr);
-		if (left.length() > nc) left = left.substring(0, nc);
-		if (right.length() > nc) right = right.substring(0, nc);
-		int compare = left.compareTo(right);
+		EagleValue left = interpreter.getEagleValue(str1);
+		EagleValue right = interpreter.getEagleValue(str2);
+		int nc = C_Runtime.toInt(interpreter.getEagleValue(ncExpr));
+		// Never reads past nc chars, as C does
+		int compare = C_Library.strncmp(left, right, nc);
 
 		switch (operator.getValue())
 		{
-		case "==", ">=":
+		case "==":
 			interpreter.pushBool(compare == 0);
 			return;
-		case "!=", "<":
+		case "!=":
 			interpreter.pushBool(compare != 0);
+			return;
+		case "<":
+			interpreter.pushBool(compare < 0);
+			return;
+		case ">=":
+			interpreter.pushBool(compare >= 0);
 			return;
 		}
 

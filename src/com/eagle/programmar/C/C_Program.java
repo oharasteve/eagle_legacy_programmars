@@ -10,7 +10,9 @@ import com.eagle.core.EagleSyntax;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.programmar.C.C_Function.C_FunctionImplementation;
 import com.eagle.programmar.C.C_Function.C_Function_TypeAndName;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Statements.C_AsmVolatile;
 import com.eagle.programmar.C.Terminals.C_Comment;
 import com.eagle.programmar.CMacro.CMacro_StatementOrComment;
@@ -45,6 +47,15 @@ public class C_Program extends AbstractLanguage
 	public String getDocRoot()
 	{
 		return "http://www.gnu.org/s/gnu-c-manual/gnu-c-manual.html";
+	}
+
+	// Added on the shane branch, Dec 2026: a comparison in C is the int 1 or 0, and printf("%d")
+	// prints it that way
+	@Override
+	public String booleanName(boolean flag)
+	{
+		if (flag) return "1";
+		return "0";
 	}
 
 	private static String[] primitives = new String[] {
@@ -142,13 +153,21 @@ public class C_Program extends AbstractLanguage
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		// First pass, just collect all the function definitions
+		// A fresh run: no statics, struct tags or macros left from an earlier run of this tree
+		C_Runtime runtime = C_Runtime.reset(interpreter);
+
+		// First pass, just collect all the function definitions (and the #define'd macros)
 		for (C_StatementOrComment elt : elements._elements)
 		{
 			AbstractToken which = elt.getWhich();
+			if (which instanceof CMacro_StatementOrComment)
+			{
+				runtime.collectMacro((CMacro_StatementOrComment) which);
+			}
 			if (which instanceof C_Function)
 			{
 				C_Function fn = (C_Function) which;
+				if (fn.body.getWhich() instanceof C_FunctionImplementation) // Not a prototype
 				{
 					which = fn.typeName.getWhich();
 					if (which instanceof C_Function_TypeAndName)

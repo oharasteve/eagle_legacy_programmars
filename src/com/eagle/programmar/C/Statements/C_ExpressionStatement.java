@@ -25,7 +25,10 @@ public class C_ExpressionStatement extends TokenSequence
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		// The value the expression leaves is not used
+		int depth = interpreter.stackSize();
 		interpreter.tryToInterpret(expression);
+		while (interpreter.stackSize() > depth) interpreter.popEagleValue();
 	}
 
 	@Override

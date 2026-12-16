@@ -3,10 +3,15 @@
 
 package com.eagle.programmar.C.Expressions;
 
+import com.eagle.interpret.EagleInterpreter;
+import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.C.C_ArgumentList;
 import com.eagle.programmar.C.C_Subscript;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Symbols.C_Identifier_Reference;
 import com.eagle.programmar.C.Terminals.C_PunctuationChoice;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenList;
@@ -16,6 +21,7 @@ import com.eagle.tokens.punctuation.PunctuationRightParen;
 import com.eagle.tokens.punctuation.PunctuationStar;
 
 public class C_FunctionPointerCall extends PrimaryOperator
+		implements EagleRunnable
 {
 	public @S(10) PunctuationLeftParen leftParen1;
 	public @S(20) @OPT PunctuationStar star;
@@ -44,5 +50,27 @@ public class C_FunctionPointerCall extends PrimaryOperator
 	{
 		public @S(10) C_PunctuationChoice arrow = new C_PunctuationChoice("->", ".");
 		public @S(20) C_MethodParameter nextParam;
+	}
+
+	// (*fp)(args) and (fp)(args)
+	@Override
+	public void interpret(EagleInterpreter interpreter)
+	{
+		if (moreParams != null && moreParams.size() > 0 || subscript != null && subscript.isPresent())
+		{
+			throw new RuntimeException("Unable to handle a call through " + this + " yet");
+		}
+		AbstractToken which = firstParam.getWhich();
+		C_Identifier_Reference id;
+		if (which instanceof C_Identifier_Reference)
+		{
+			id = (C_Identifier_Reference) which;
+		}
+		else
+		{
+			id = ((C_MethodParameter.C_MethodParam_Parens) which).id;
+		}
+		EagleValue callee = C_Runtime.of(interpreter).lookup(id);
+		C_FunctionCall.pushResult(interpreter, C_FunctionCall.callValue(interpreter, callee, argList, this));
 	}
 }

@@ -14,6 +14,7 @@ import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator2Metrics;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.programmar.C.C_Expression;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Terminals.C_PunctuationChoice;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -45,34 +46,8 @@ public class C_AdditiveExpression extends PrecedenceOperator
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
 
-		int rightInt = rightValue.forceIntegerValue();
-		if (leftValue.isString())
-		{
-			String leftStr = leftValue.forceStringValue();
-			switch (operator.toString())
-			{
-			case "+":
-				interpreter.pushStr(leftStr.substring(rightInt));
-				break;
-			default:
-				throw new RuntimeException("Unexpected string additive operator: " + oper);
-			}
-		}
-		else
-		{
-			int leftInt = leftValue.forceIntegerValue();
-			switch (operator.toString())
-			{
-			case "+":
-				interpreter.pushInt(leftInt + rightInt);
-				break;
-			case "-":
-				interpreter.pushInt(leftInt - rightInt);
-				break;
-			default:
-				throw new RuntimeException("Unexpected numeric additive operator: " + oper);
-			}
-		}
+		// A char pointer plus an int points further along the same array
+		interpreter.pushEagleValue(C_Runtime.additive(leftValue, oper, rightValue));
 	}
 
 	@Override

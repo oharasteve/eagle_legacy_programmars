@@ -9,22 +9,22 @@ import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.interpret.EagleRunnableWithResult.Eagle_Statement_Result;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.C.C_ArgumentList;
 import com.eagle.programmar.C.C_ArgumentList.C_MoreArgument;
 import com.eagle.programmar.C.C_Expression;
 import com.eagle.programmar.C.C_Function;
-import com.eagle.programmar.C.C_Function.C_FunctionImplementation;
-import com.eagle.programmar.C.C_Function.C_FunctionRegularParameter;
-import com.eagle.programmar.C.C_Function.C_Function_ParameterDefs;
 import com.eagle.programmar.C.C_Generic;
-import com.eagle.programmar.C.C_Program.C_StatementOrComment;
 import com.eagle.programmar.C.C_Variable;
+import com.eagle.programmar.C.Runtime.C_FunctionValue;
+import com.eagle.programmar.C.Runtime.C_Library;
+import com.eagle.programmar.C.Runtime.C_Runtime;
+import com.eagle.programmar.C.Symbols.C_Function_Definition;
 import com.eagle.programmar.C.Symbols.C_Identifier_Reference;
 import com.eagle.programmar.CPlus.CPlus_Namespace.CPlus_NamespaceList;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.AbstractToken;
+import com.eagle.tokens.DefinitionInterface;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -48,90 +48,80 @@ public class C_FunctionCall extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		C_Runtime runtime = C_Runtime.of(interpreter);
 		AbstractToken token = functionName.firstId.getWhich();
-		if (token instanceof C_Identifier_Reference)
+		boolean simple = (functionName.moreIds == null || functionName.moreIds.size() == 0)
+				&& (functionName.subscript == null || functionName.subscript.size() == 0);
+		if (!(token instanceof C_Identifier_Reference) || !simple)
 		{
-			C_Identifier_Reference id = (C_Identifier_Reference) token;
-			String fnName = id.getValue();
-
-			// Look through our list of functions
-			AbstractFunction fn = interpreter.findFunction(fnName);
-			if (fn == null)
-			{
-				throw new RuntimeException("Unable to find a function named " + fnName);
-			}
-			C_Function func = (C_Function) fn;
-
-			// Count the parameters
-			C_Function_ParameterDefs params = func.parameters;
-			int expected = 0;
-			if (params.param != null && params.param.isPresent())
-			{
-				C_FunctionRegularParameter param = (C_FunctionRegularParameter) params.param.getWhich();
-				if (param.id != null)
-				{
-					String paramName = param.id.getValue();
-					if (paramName != null && !paramName.equals("void"))
-					{
-						// 'f(void)' is special here meaning no arguments
-						expected++;
-					}
-				}
-			}
-			if (params.moreParams != null && params.moreParams.isPresent()) expected += params.moreParams.size();
-
-			int actual = 0;
-			if (argList != null)
-			{
-				if (argList.arg != null && argList.arg.getWhich() != null) actual++;
-				if (argList.moreArgs != null && argList.moreArgs.isPresent()) actual += argList.moreArgs.size();
-			}
-
-			if (actual != expected)
-			{
-				throw new RuntimeException(
-						"Function " + fnName + ", expected params = " + expected + ", but actual args = " + actual);
-			}
-
-			interpreter.callingFunction(fnName, func);
-
-			// Assign all the parameters
-			ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
-			if (argList != null)
-			{
-				AbstractToken arg = argList.arg.getWhich();
-				C_FunctionRegularParameter param = (C_FunctionRegularParameter) params.param.getWhich();
-				for (int i = 0; i < actual; i++)
-				{
-					if (i > 0)
-					{
-						arg = argList.moreArgs._elements.get(i - 1).arg;
-						param = (C_FunctionRegularParameter) params.moreParams._elements.get(i - 1).param.getWhich();
-					}
-
-					EagleValue val = interpreter.getEagleValue(arg);
-					interpreter.setSymbol(param.id, param.id.getValue(), val);
-					argTypes.add(val.getType());
-				}
-			}
-
-			// Evaluate the function
-			long startTime = System.nanoTime();
-
-			C_FunctionImplementation impl = (C_FunctionImplementation) func.body.getWhich();
-			for (C_StatementOrComment stmt : impl.elements._elements)
-			{
-				Eagle_Statement_Result result = interpreter.tryToInterpret(stmt);
-				if (result != Eagle_Statement_Result.NORMAL) break;
-			}
-
-			long elapsedTime = System.nanoTime() - startTime;
-			func._callMetrics.addCallFrom(this, elapsedTime);
-			func._argumentsMetrics.calledWith(argTypes);
-
-			// Remove all the parameters
-			interpreter.completedFunction(fnName, func);
+			// (s.fp)(x) or p->fp(x): call through the pointer the variable holds
+			EagleValue callee = runtime.readVariable(functionName, true);
+			pushResult(interpreter, callValue(interpreter, callee, argList, this));
+			return;
 		}
+
+		C_Identifier_Reference id = (C_Identifier_Reference) token;
+		String fnName = id.getValue();
+
+		// A macro is replaced before anything else sees the name
+		if (runtime.isFunctionMacro(fnName))
+		{
+			interpreter.pushEagleValue(runtime.expandFunctionMacro(fnName, argList));
+			return;
+		}
+
+		// A variable holding a function pointer, then a function, then the C library
+		DefinitionInterface def = id.searchForDefinition();
+		AbstractFunction fn = interpreter.findFunction(fnName);
+		EagleValue value = interpreter.findSymbol(fnName);
+		if (value instanceof C_FunctionValue && (fn == null || !(def instanceof C_Function_Definition)))
+		{
+			pushResult(interpreter, callValue(interpreter, value, argList, this));
+			return;
+		}
+		if (fn instanceof C_Function)
+		{
+			ArrayList<EagleValue> args = evaluateArguments(interpreter, argList);
+			pushResult(interpreter, runtime.callFunction(fnName, (C_Function) fn, args, this));
+			return;
+		}
+		if (C_Library.isLibraryFunction(fnName))
+		{
+			ArrayList<EagleValue> args = evaluateArguments(interpreter, argList);
+			pushResult(interpreter, C_Library.call(fnName, args));
+			return;
+		}
+		throw new RuntimeException("Unable to find a function named " + fnName);
+	}
+
+	// The arguments are values in the caller's scope, left to right; arrays become pointers
+	public static ArrayList<EagleValue> evaluateArguments(EagleInterpreter interpreter, C_ArgumentList argList)
+	{
+		ArrayList<EagleValue> args = new ArrayList<EagleValue>();
+		for (AbstractToken arg : C_Runtime.argumentTokens(argList))
+		{
+			args.add(interpreter.getEagleValue(arg));
+		}
+		return args;
+	}
+
+	// Calls the function a function pointer points to
+	public static EagleValue callValue(EagleInterpreter interpreter, EagleValue callee, C_ArgumentList argList,
+			AbstractToken caller)
+	{
+		if (!(callee instanceof C_FunctionValue))
+		{
+			throw new RuntimeException("Calling " + callee + ", which is not a function: undefined in C");
+		}
+		C_FunctionValue fv = (C_FunctionValue) callee;
+		ArrayList<EagleValue> args = evaluateArguments(interpreter, argList);
+		return C_Runtime.of(interpreter).callFunction(fv.getName(), fv.getFunction(), args, caller);
+	}
+
+	// A void function leaves nothing; an expression statement drops what a call leaves
+	public static void pushResult(EagleInterpreter interpreter, EagleValue result)
+	{
+		if (result != null) interpreter.pushEagleValue(result);
 	}
 
 	@Override

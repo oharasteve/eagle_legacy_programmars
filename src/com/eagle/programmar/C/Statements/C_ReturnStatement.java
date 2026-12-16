@@ -9,6 +9,7 @@ import com.eagle.interpret.EagleRunnableWithResult;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.C.C_Expression;
 import com.eagle.programmar.C.C_Function;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Terminals.C_Keyword;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenSequence;
@@ -41,13 +42,16 @@ public class C_ReturnStatement extends TokenSequence
 				if (parent instanceof C_Function)
 				{
 					C_Function func = (C_Function) parent;
-					func._returnMetrics.returned(val.getType());
+					// Converted to the type the function returns, as C does
+					C_Runtime runtime = C_Runtime.of(interpreter);
+					val = runtime.convert(val, runtime.returnType(func));
+					if (func._returnMetrics != null) func._returnMetrics.returned(val.getType());
 					break;
 				}
 				parent = parent.getParent();
 			}
 
-			interpreter.pushEagleValue(val);
+			C_Runtime.of(interpreter).setReturnValue(val);
 		}
 		return Eagle_Statement_Result.RETURN;
 	}

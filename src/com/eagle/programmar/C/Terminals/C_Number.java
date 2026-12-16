@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.C.Terminals;
 
+import com.eagle.interpret.EagleInterpreter;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.tokens.terminals.TerminalNumberToken;
 
 public class C_Number extends TerminalNumberToken
@@ -10,5 +12,13 @@ public class C_Number extends TerminalNumberToken
 	public C_Number()
 	{
 		super("Ee", "LlFfUu", true, true, '\'');
+	}
+
+	// Added on the shane branch, Dec 2026: C's suffixes (10u, 10L, 1.5f), octal 017, and ints that
+	// do not fit in the engine's 32 bits
+	@Override
+	public void interpret(EagleInterpreter interpreter)
+	{
+		interpreter.pushEagleValue(C_Runtime.number(getValue()));
 	}
 }

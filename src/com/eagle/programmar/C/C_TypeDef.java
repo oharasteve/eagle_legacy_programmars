@@ -3,7 +3,10 @@
 
 package com.eagle.programmar.C;
 
+import com.eagle.interpret.EagleInterpreter;
+import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.C.C_Function.C_Function_ParameterDefs;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Symbols.C_Function_Definition;
 import com.eagle.programmar.C.Symbols.C_Type_Definition;
 import com.eagle.programmar.C.Terminals.C_Keyword;
@@ -20,6 +23,7 @@ import com.eagle.tokens.punctuation.PunctuationSemicolon;
 import com.eagle.tokens.punctuation.PunctuationStar;
 
 public class C_TypeDef extends TokenSequence
+		implements EagleRunnable
 {
 	public @S(10) @OPT C_Keyword EXTENSION = new C_Keyword("__extension__");
 	public @S(20) C_Keyword TYPEDEF = new C_Keyword("typedef");
@@ -74,5 +78,12 @@ public class C_TypeDef extends TokenSequence
 			public @S(20) C_Function_Definition funcName;
 			public @S(30) C_Function_ParameterDefs params;
 		}
+	}
+
+	// Only names a type; sizeof and declarations look it up
+	@Override
+	public void interpret(EagleInterpreter interpreter)
+	{
+		C_Runtime.of(interpreter).registerTypedef(this);
 	}
 }

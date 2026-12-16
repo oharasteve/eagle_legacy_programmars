@@ -11,6 +11,7 @@ import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator2Metrics;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.programmar.C.C_Expression;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Terminals.C_PunctuationChoice;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -42,15 +43,15 @@ public class C_EqualityExpression extends PrecedenceOperator
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
 
-		int leftInt = leftValue.forceIntegerValue();
-		int rightInt = rightValue.forceIntegerValue();
+		// Pointers are equal when they point at the same char; NULL is a pointer too
+		boolean same = C_Runtime.equal(leftValue, rightValue);
 		switch (oper)
 		{
 		case "==":
-			interpreter.pushBool(leftInt == rightInt);
+			interpreter.pushBool(same);
 			return;
 		case "!=":
-			interpreter.pushBool(leftInt != rightInt);
+			interpreter.pushBool(!same);
 			return;
 		}
 		throw new RuntimeException("Unexpected relational operator: " + oper);
