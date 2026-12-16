@@ -9,7 +9,7 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator1Metrics;
-import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_PunctuationChoice;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -23,7 +23,7 @@ public class TCL_SignedExpression extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) TCL_PunctuationChoice operator = new TCL_PunctuationChoice("+", "-");
-	public @S(20) TCL_Expression expr;
+	public @S(20) TCL_Word expr;
 
 	private @SKIP Operator1Metrics _metrics = null;
 

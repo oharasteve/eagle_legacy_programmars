@@ -90,9 +90,18 @@ public class TCL_Frame extends EagleScope implements EagleScopeInterface
 		EagleScope scope = interpreter._symbolTable.getScope();
 		if (!(scope instanceof TCL_Frame)) return; // At the top level, a name is already global
 
-		Link link = new Link();
-		link._name = otherName;
-		link._scope = otherScope;
+		// The other variable may itself be a link, as for upvar to a caller's global
+		Link link = null;
+		if (otherScope instanceof TCL_Frame)
+		{
+			link = ((TCL_Frame) otherScope)._links.get(key(otherName));
+		}
+		if (link == null)
+		{
+			link = new Link();
+			link._name = otherName;
+			link._scope = otherScope;
+		}
 		((TCL_Frame) scope)._links.put(key(name), link);
 	}
 

@@ -7,8 +7,8 @@ import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.SubstringSCEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.programmar.TCL.TCL_Expression;
 import com.eagle.programmar.TCL.TCL_Variable;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -26,9 +26,9 @@ public class TCL_BracketStringFirst extends PrimaryOperator
 	public @S(10) PunctuationLeftBracket leftBracket;
 	public @S(20) TCL_Keyword STRING = new TCL_Keyword("string");
 	public @S(30) TCL_Keyword FIRST = new TCL_Keyword("first");
-	public @S(40) TCL_Expression pattern;
+	public @S(40) TCL_Word pattern;
 	public @S(50) TCL_Variable string;
-	public @S(60) @OPT TCL_Expression start;
+	public @S(60) @OPT TCL_Word start;
 	public @S(70) PunctuationRightBracket rightBracket;
 
 	@Override

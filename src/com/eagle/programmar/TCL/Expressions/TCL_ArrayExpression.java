@@ -11,6 +11,7 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleArray;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Comment;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenList;
@@ -28,7 +29,7 @@ public class TCL_ArrayExpression extends PrimaryOperator
 {
 	public @S(10) PunctuationLeftBrace leftBrace;
 	public @S(20) @OPT TokenList<TCL_Comment> comments;
-	public @S(30) TokenList<TCL_Expression> expressions;
+	public @S(30) TokenList<TCL_Word> expressions;
 	public @S(40) PunctuationRightBrace rightBrace;
 
 	@Override

@@ -141,7 +141,11 @@ public class TCL_Procedure extends TokenSequence
 		}
 
 		long elapsedTime = System.nanoTime() - startTime;
-		_callMetrics.addCallFrom(caller, elapsedTime);
+		if (caller.getFileName() != null)
+		{
+			// Not for a call inside a "string [with a command]", parsed again each time it runs
+			_callMetrics.addCallFrom(caller, elapsedTime);
+		}
 		_argumentsMetrics.calledWith(argTypes);
 
 		// Now remove all those parameters

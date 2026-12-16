@@ -10,9 +10,9 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleInteger;
 import com.eagle.math.EagleValue;
-import com.eagle.programmar.TCL.TCL_Expression;
 import com.eagle.programmar.TCL.TCL_Frame;
 import com.eagle.programmar.TCL.TCL_Variable;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -27,7 +27,7 @@ public class TCL_IncrStatement extends TokenSequence
 {
 	public @S(10) @DOC("TclCmd/incr.html") TCL_Keyword INCR = new TCL_Keyword("incr");
 	public @S(20) TCL_Variable var;
-	public @S(30) @OPT TCL_Expression amount;
+	public @S(30) @OPT TCL_Word amount;
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)

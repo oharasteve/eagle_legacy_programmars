@@ -13,6 +13,7 @@ import com.eagle.math.EagleValue;
 import com.eagle.programmar.TCL.TCL_Expression;
 import com.eagle.programmar.TCL.TCL_Frame;
 import com.eagle.programmar.TCL.TCL_Procedure;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Symbols.TCL_Function_Reference;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.TokenList;
@@ -28,7 +29,7 @@ public class TCL_FunctionCall extends TokenSequence
 		implements EagleRunnable, EagleTransformableStatement
 {
 	public @S(10) TCL_Function_Reference function;
-	public @S(20) @OPT TokenList<TCL_Expression> callArguments;
+	public @S(20) @OPT TokenList<TCL_Word> callArguments;
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)

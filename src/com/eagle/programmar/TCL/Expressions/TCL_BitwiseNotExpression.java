@@ -6,7 +6,7 @@ package com.eagle.programmar.TCL.Expressions;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Punctuation;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -20,7 +20,7 @@ public class TCL_BitwiseNotExpression extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) TCL_Punctuation logicalNotOperator = new TCL_Punctuation('~');
-	public @S(20) TCL_Expression expr;
+	public @S(20) TCL_Word expr;
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)

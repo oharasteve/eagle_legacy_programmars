@@ -9,9 +9,9 @@ import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
-import com.eagle.programmar.TCL.TCL_Expression;
 import com.eagle.programmar.TCL.TCL_Frame;
 import com.eagle.programmar.TCL.TCL_Variable;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -26,7 +26,7 @@ public class TCL_SetStatement extends TokenSequence
 {
 	public @S(10) @DOC("TclCmd/set.html") TCL_Keyword SET = new TCL_Keyword("set");
 	public @S(20) TCL_Variable var;
-	public @S(30) TCL_Expression expr;
+	public @S(30) TCL_Word expr;
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)

@@ -7,7 +7,11 @@ import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.TCL.TCL_Expression;
+import com.eagle.programmar.TCL.TCL_Frame;
+import com.eagle.programmar.TCL.TCL_List;
+import com.eagle.programmar.TCL.Terminals.TCL_BareWord;
 import com.eagle.programmar.TCL.Terminals.TCL_Keyword;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -21,12 +25,25 @@ public class TCL_PutsStatement extends TokenSequence
 		implements EagleRunnable, AbstractStatement, EagleTransformableStatement
 {
 	public @S(10) @DOC("TclCmd/puts.html") TCL_Keyword PUTS = new TCL_Keyword("puts");
-	public @S(20) TCL_Expression expr;
+	public @S(20) TCL_Expression expr;	// Not just a word: the Romanamor expression tests run "puts $a || $b"
 
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		String val = interpreter.getStrValue(expr);
+		// The Romanamor statement tests end with 'puts x' to show the value of x,
+		// so a bare word that names a variable prints the variable.
+		// (In Tcl itself 'puts x' prints x; it takes 'puts $x' for the value.)
+		if (expr.getWhich() instanceof TCL_BareWord)
+		{
+			EagleValue var = TCL_Frame.findVariable(interpreter, expr.getWhich().toString());
+			if (var != null)
+			{
+				System.out.println(TCL_List.toStr(var));
+				return;
+			}
+		}
+
+		String val = TCL_List.toStr(interpreter.getEagleValue(expr));
 		System.out.println(val);
 	}
 

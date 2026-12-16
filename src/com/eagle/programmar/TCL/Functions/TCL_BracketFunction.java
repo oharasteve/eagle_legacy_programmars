@@ -12,6 +12,7 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.TCL.TCL_Expression;
 import com.eagle.programmar.TCL.TCL_Procedure;
+import com.eagle.programmar.TCL.TCL_Word;
 import com.eagle.programmar.TCL.Symbols.TCL_Function_Reference;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.PrimaryOperator;
@@ -30,7 +31,7 @@ public class TCL_BracketFunction extends PrimaryOperator
 {
 	public @S(10) PunctuationLeftBracket leftBracket;
 	public @S(20) TCL_Function_Reference function;
-	public @S(30) @OPT TokenList<TCL_Expression> callArguments;
+	public @S(30) @OPT TokenList<TCL_Word> callArguments;
 	public @S(40) PunctuationRightBracket rightBracket;
 
 	@Override
