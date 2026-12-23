@@ -30,7 +30,7 @@ public class Rust_ReturnStatement extends TokenSequence
 	public @S(10) @DOC("expressions/return-expr.html") @NEWLINE Rust_Keyword RETURN =
 			new Rust_Keyword("return");
 	public @S(20) Rust_Expression expr;
-	public @S(30) @OPT PunctuationSemicolon semicolon;
+	public @S(30) @OPT @NOSPACE PunctuationSemicolon semicolon;
 
 	@Override
 	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
@@ -68,6 +68,7 @@ public class Rust_ReturnStatement extends TokenSequence
 			retStmt.expr.setPresent(true);
 		}
 		retStmt.semicolon = new PunctuationSemicolon();
+		retStmt.semicolon.setPresent(true); // Something may follow, if only the end of a try
 		retStmt.setTransformationSource(source);
 		return Rust_Generator.wrapStatement(retStmt);
 	}

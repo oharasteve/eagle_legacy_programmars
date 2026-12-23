@@ -1823,7 +1823,8 @@ public class Rust_Generator
 		}
 		else if (token instanceof Rust_Identifier_Reference)
 		{
-			if (((Rust_Identifier_Reference) token).getValue().equals("i32")) ((Rust_Identifier_Reference) token).setValue("i64");
+			// Map::<i32, i32>::new is one name
+			((Rust_Identifier_Reference) token).setValue(((Rust_Identifier_Reference) token).getValue().replaceAll("\\bi32\\b", "i64"));
 		}
 		else if (token instanceof com.eagle.tokens.TokenChooser) walkAll(((com.eagle.tokens.TokenChooser) token).getWhich(), seen);
 		else if (token instanceof TokenList)
