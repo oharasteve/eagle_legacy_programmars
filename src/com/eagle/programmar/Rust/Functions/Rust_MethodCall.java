@@ -28,7 +28,8 @@ public final class Rust_MethodCall
 		Rust_Subfield mc = new Rust_Subfield();
 		AbstractToken which = receiver.getWhich();
 		boolean simple = which instanceof Rust_VariableExpression || which instanceof Rust_ParenthesizedExpression
-				|| which instanceof Rust_FunctionCall || which instanceof Rust_Subfield;
+				|| which instanceof Rust_FunctionCall || which instanceof Rust_Subfield
+				|| which instanceof com.eagle.programmar.Rust.Terminals.Rust_GeneratedText; // self
 		mc.left = simple ? receiver : Rust_ParenthesizedExpression.generateParentheses(receiver, null);
 		mc.dot = new PunctuationPeriod();
 		Rust_Variable name = new Rust_Variable();

@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Rust;
 
+import com.eagle.programmar.Rust.Terminals.Rust_GeneratedText;
 import java.util.Collection;
 
 import com.eagle.core.AbstractLanguage;
@@ -44,6 +45,7 @@ public class Rust_Program extends AbstractLanguage
 		public @CHOICE Rust_Function XXfunction;
 		public @CHOICE Rust_Module XXmodule;
 		public @CHOICE Rust_Use XXuse;
+		public @CHOICE Rust_GeneratedText XXgenerated; // Never parsed: the Rust_Generator writes it (Dec 2026)
 
 		public @LAST Rust_Statement XXstatement;
 	}

@@ -3,6 +3,14 @@
 
 package com.eagle.programmar.Rust;
 
+import com.eagle.programmar.Generate.ObjectGenerator;
+import com.eagle.shape.Shape;
+import com.eagle.tokens.punctuation.PunctuationPeriod;
+import com.eagle.programmar.Rust.Terminals.Rust_GeneratedText;
+import com.eagle.programmar.Rust.Statements.Rust_TryStatement;
+import com.eagle.programmar.Rust.Expressions.Rust_Subfield;
+import com.eagle.programmar.Rust.Expressions.Rust_Tried;
+import com.eagle.programmar.Rust.Expressions.Rust_BorrowExpression;
 import java.util.ArrayList;
 import java.util.HashSet;
 import com.eagle.programmar.Rust.Functions.Rust_MethodCall;
@@ -96,7 +104,8 @@ import com.eagle.tokens.punctuation.PunctuationRightParen;
 
 public class Rust_Generator
 		extends EagleGenerator<Rust_Statement, Rust_Expression, Rust_Variable, Rust_Type>
-		implements ModernGenerator<Rust_Statement, Rust_Expression, Rust_Variable, Rust_Type>
+		implements ModernGenerator<Rust_Statement, Rust_Expression, Rust_Variable, Rust_Type>,
+		ObjectGenerator<Rust_Statement, Rust_Expression, Rust_Variable, Rust_Type>
 {
 	public static String NAME = "Rust";
 	public static String SUFFIX = ".rs";
@@ -144,6 +153,7 @@ public class Rust_Generator
 	@Override
 	public AbstractLanguage getTransformedProgram()
 	{
+		finishObjects();
 		return _program;
 	}
 
@@ -198,9 +208,18 @@ public class Rust_Generator
 	{
 		_previousFunction = _currentFunction;
 		_currentFunction = new Rust_Function();
-		_currentFunction.newRustFunction(returnType, name);
+		_currentReturnType = returnType == null ? "()" : text(returnType);
+		_currentThrows = _currentClass == null ? _throwing.contains(name) : throwsSomewhere(name);
+		if (_currentThrows) returnType = textType("Result<" + _currentReturnType + ", Thrown>");
+		_mainThrows |= _currentClass == null && _currentThrows && name.equals(mainName());
+		_currentFunction.newRustFunction(returnType, _currentClass == null && _currentThrows && name.equals(mainName()) ? "run_main" : name);
 		_currentFunction.setTransformationSource(source);
-		
+		if (_currentClass != null)
+		{
+			_currentClass.addMethod(name, _currentFunction, _currentReturnType, _currentThrows);
+			return;
+		}
+
 		Rust_TopElement topElt = new Rust_TopElement();
 		topElt.setWhich(_currentFunction);
 		_program.addTopElement(topElt);
@@ -209,8 +228,14 @@ public class Rust_Generator
 	@Override
 	public void addMethodParameter(Rust_Type type, String name)
 	{
+		if (_currentClass != null)
+		{
+			_currentClass.addParameter(type, name);
+			return;
+		}
+
 		// Don't add args to "fn main()"
-		if (!_currentFunction.id.getValue().equals(mainName()))
+		if (!_currentFunction.id.getValue().equals(mainName()) && !_currentFunction.id.getValue().equals("run_main"))
 		{
 			_currentFunction.addFunctionParameter(type, name);
 		}
@@ -219,6 +244,8 @@ public class Rust_Generator
 	@Override
 	public void doneMethod()
 	{
+		if (_currentThrows && _currentReturnType.equals("()")) _currentFunction.block.statements.addToken(textStatement("Ok(())"));
+		_currentThrows = false;
 		_currentFunction = _previousFunction;
 	}
 
@@ -447,6 +474,7 @@ public class Rust_Generator
 	public Rust_Statement newReturnStatement(Rust_Expression ret,
 			AbstractToken source)
 	{
+		if (_currentThrows) ret = call("Ok", source, ret == null ? textExpression("()") : own(ret));
 		return Rust_ReturnStatement.generateReturn(ret, source);
 	}
 
@@ -710,7 +738,7 @@ public class Rust_Generator
 	public Rust_Expression newMethodInvocation(Rust_Variable var,
 			ArrayList<Rust_Expression> args, ArrayList<TypeEnum> types, AbstractToken source)
 	{
-		return Rust_FunctionCall.generateInvocation(null, var, args, types, source);
+		return tried(_throwing.contains(var.var.getValue()), Rust_FunctionCall.generateInvocation(null, var, args, types, source));
 	}
 
 	@Override
@@ -1099,5 +1127,675 @@ public class Rust_Generator
 		Rust_Expression order = Rust_MethodCall.generateMethodCall(takeA, "cmp", takeB, source);
 		Rust_Expression asInt = Rust_AsExpression.generateAsExpr(order, Rust_Type.newPrimitiveType("i32"), source);
 		return Rust_ParenthesizedExpression.generateParentheses(asInt, source);
+	}
+
+	// ================ Collections, classes and exceptions (Dec 2026) ================
+	//
+	// Lists and dictionaries are the support types List, Map and SortedMap; a second name is a clone
+	// of the handle. A class and everything that extends it is one struct with a tag for the class.
+
+	private boolean _needSupport = false;
+	private java.util.Set<String> _throwing = new HashSet<String>();
+	private boolean _currentThrows = false;
+	private boolean _mainThrows = false;
+	private String _currentReturnType = "()";
+	private ClassDecl _currentClass = null;
+	private java.util.LinkedHashMap<String, ClassDecl> _classes = new java.util.LinkedHashMap<String, ClassDecl>();
+	private HashSet<String> _superCalled = new HashSet<String>(); // Class.method, called by name from a subclass
+
+	private static class MethodDecl
+	{
+		Rust_Function function;
+		String returnType;
+		boolean canThrow;
+		ArrayList<String> params = new ArrayList<String>();
+		ArrayList<String> paramTypes = new ArrayList<String>();
+
+		String declared()
+		{
+			StringBuilder sb = new StringBuilder();
+			for (int i = 0; i < params.size(); i++) sb.append(i == 0 ? "" : ", ").append(params.get(i)).append(": ").append(paramTypes.get(i));
+			return sb.toString();
+		}
+
+		String passed()
+		{
+			return String.join(", ", params);
+		}
+	}
+
+	private static class ClassDecl
+	{
+		String name;
+		ClassDecl base;
+		java.util.LinkedHashMap<String, String> fields = new java.util.LinkedHashMap<String, String>();
+		java.util.LinkedHashMap<String, MethodDecl> methods = new java.util.LinkedHashMap<String, MethodDecl>();
+		MethodDecl constructor;
+		private MethodDecl _current;
+
+		ClassDecl root()
+		{
+			return base == null ? this : base.root();
+		}
+
+		/** The class whose method an object of this class runs, or null */
+		ClassDecl owner(String method)
+		{
+			if (methods.containsKey(method)) return this;
+			return base == null ? null : base.owner(method);
+		}
+
+		ClassDecl constructorOwner()
+		{
+			return constructor != null || base == null ? this : base.constructorOwner();
+		}
+
+		void addMethod(String method, Rust_Function function, String returnType, boolean canThrow)
+		{
+			_current = new MethodDecl();
+			_current.function = function;
+			_current.returnType = returnType;
+			_current.canThrow = canThrow;
+			function.addFunctionParameter(textType("&Rc<Self>"), "self");
+			if (methods.put(method, _current) != null)
+			{
+				throw new RuntimeException("The Rust_Generator needs a different name for each method called " + method + " in " + name);
+			}
+		}
+
+		void addParameter(Rust_Type type, String param)
+		{
+			_current.params.add(Rust_Variable.rustName(param));
+			_current.paramTypes.add(text(type));
+			// Not the String itself, which addFunctionParameter would turn into a &str
+			_current.function.addFunctionParameter(textType(_current.paramTypes.get(_current.paramTypes.size() - 1)), param);
+		}
+	}
+
+	private static String text(AbstractToken token)
+	{
+		return new com.eagle.io.EaglePrinter().writeToken(token).trim();
+	}
+
+	private static Rust_Type textType(String text)
+	{
+		Rust_Type type = new Rust_Type();
+		type.setWhich(new Rust_GeneratedText(text));
+		return type;
+	}
+
+	private static Rust_Expression textExpression(String text)
+	{
+		return wrapExpression(new Rust_GeneratedText(text));
+	}
+
+	private static Rust_Statement textStatement(String text)
+	{
+		return wrapStatement(new Rust_GeneratedText("\n" + text));
+	}
+
+	private static ArrayList<Rust_Expression> args(Rust_Expression... exprs)
+	{
+		return new ArrayList<Rust_Expression>(java.util.Arrays.asList(exprs));
+	}
+
+	private static Rust_Expression call(String function, AbstractToken source, Rust_Expression... exprs)
+	{
+		Rust_Variable var = new Rust_Variable();
+		var.var = new Rust_Identifier_Reference();
+		var.var.setValue(function);
+		return Rust_FunctionCall.generateInvocation(null, var, args(exprs), null, source);
+	}
+
+	private static Rust_Expression method(Rust_Expression object, String method, AbstractToken source, Rust_Expression... exprs)
+	{
+		return Rust_MethodCall.generateMethodCall(object, method, args(exprs), source);
+	}
+
+	/** The value as one that can be kept: a literal or a &str becomes a String, a handle is cloned */
+	private static Rust_Expression own(Rust_Expression value)
+	{
+		if (value.getWhich() instanceof Rust_Literal) return Rust_ToStringMethod.generateString(TypeEnum.STRING, value, null);
+		if (value.getWhich() instanceof Rust_VariableExpression) return method(value, "to_owned", null);
+		if (value.getWhich() instanceof Rust_GeneratedText && ((Rust_GeneratedText) value.getWhich()).getValue().equals("self")) return method(value, "clone", null);
+		return value;
+	}
+
+	private static ArrayList<Rust_Expression> own(ArrayList<Rust_Expression> values)
+	{
+		ArrayList<Rust_Expression> owned = new ArrayList<Rust_Expression>();
+		for (Rust_Expression value : values) owned.add(own(value));
+		return owned;
+	}
+
+	private static Rust_Expression tried(boolean canThrow, Rust_Expression value)
+	{
+		if (!canThrow) return value;
+		return wrapExpression(new Rust_Tried(value));
+	}
+
+	private boolean throwsSomewhere(String method)
+	{
+		for (String name : _throwing)
+		{
+			if (name.endsWith("." + method)) return true;
+		}
+		return false;
+	}
+
+	@Override
+	public Rust_Type newShapeType(Shape shape, AbstractToken source)
+	{
+		switch (shape.kind)
+		{
+		case BOOLEAN:
+			return Rust_Type.newPrimitiveType("bool");
+		case INTEGER:
+			return Rust_Type.newPrimitiveType("i32");
+		case DOUBLE:
+			return Rust_Type.newPrimitiveType("f64");
+		case STRING:
+			return Rust_Type.newPrimitiveType("String");
+		case LIST:
+			_needSupport = true;
+			return textType("List<" + text(newShapeType(shape.element, source)) + ">");
+		case MAP:
+		case SORTEDMAP:
+			_needSupport = true;
+			return textType((shape.kind == Shape.parse("Map(String,String)").kind ? "Map<" : "SortedMap<")
+					+ text(newShapeType(shape.key, source)) + ", " + text(newShapeType(shape.element, source)) + ">");
+		case OBJECT:
+			_needSupport = true;
+			return textType(shape.className);
+		default:
+			throw new RuntimeException("The Rust_Generator cannot write the type " + shape + " at " + source);
+		}
+	}
+
+	@Override
+	public Rust_Expression newShared(Rust_Expression value, AbstractToken source)
+	{
+		return own(value);
+	}
+
+	@Override
+	public Rust_Expression newList(Rust_Type element, ArrayList<Rust_Expression> values, AbstractToken source)
+	{
+		_needSupport = true;
+		Rust_Expression vec = Rust_FunctionCall.generateInvocation(null, Rust_Variable.generateVariable("vec"), own(values), null, source);
+		((Rust_FunctionCall) vec.getWhich()).bang.setPresent(true);
+		return call("List::of", source, vec);
+	}
+
+	@Override
+	public Rust_Expression newListSize(Rust_Expression list, AbstractToken source)
+	{
+		return method(list, "len", source);
+	}
+
+	@Override
+	public Rust_Expression newListGet(Rust_Expression list, Rust_Expression index, AbstractToken source)
+	{
+		return method(list, "get", source, index);
+	}
+
+	@Override
+	public Rust_Statement newListSet(Rust_Expression list, Rust_Expression index, Rust_Expression value, AbstractToken source)
+	{
+		return newExpressionStatement(method(list, "set", source, index, own(value)), source);
+	}
+
+	@Override
+	public Rust_Statement newListAdd(Rust_Expression list, Rust_Expression value, AbstractToken source)
+	{
+		return newExpressionStatement(method(list, "push", source, own(value)), source);
+	}
+
+	@Override
+	public Rust_Expression newListRemoveAt(Rust_Expression list, Rust_Expression index, AbstractToken source)
+	{
+		return method(list, "remove", source, index);
+	}
+
+	@Override
+	public Rust_Expression newListContains(Rust_Expression list, Rust_Expression value, AbstractToken source)
+	{
+		return method(list, "contains", source, own(value));
+	}
+
+	@Override
+	public Rust_Expression newListSorted(Rust_Expression list, Shape element, AbstractToken source)
+	{
+		return method(list, "sorted", source);
+	}
+
+	@Override
+	public Rust_Expression newListReversed(Rust_Expression list, AbstractToken source)
+	{
+		return method(list, "reversed", source);
+	}
+
+	@Override
+	public Rust_Expression newListSlice(Rust_Expression list, Rust_Expression first, Rust_Expression limit, AbstractToken source)
+	{
+		return method(list, "slice", source, first, limit == null ? newListSize(list, source) : limit);
+	}
+
+	@Override
+	public Rust_Expression newListJoin(Rust_Expression list, Rust_Expression separator, AbstractToken source)
+	{
+		return method(list, "join", source, separator.getWhich() instanceof Rust_Literal ? separator : Rust_BorrowExpression.generateBorrow(separator, source));
+	}
+
+	@Override
+	public Rust_Expression newSplit(Rust_Expression string, Rust_Expression separator, AbstractToken source)
+	{
+		_needSupport = true;
+		if (separator == null) return call("words_of", source, own(string));
+		return call("split_of", source, own(string), own(separator));
+	}
+
+	@Override
+	public Rust_Statement newForEachInList(String name, Rust_Expression list, ArrayList<Rust_Statement> body, AbstractToken source)
+	{
+		return newForEachStatement(new ArrayList<String>(java.util.Arrays.asList(name)), method(list, "iter", source), body, source);
+	}
+
+	@Override
+	public Rust_Expression newMap(Rust_Type key, Rust_Type value, MapOrder order, AbstractToken source)
+	{
+		_needSupport = true;
+		return call((order == MapOrder.SORTED ? "SortedMap" : "Map") + "::<" + text(key) + ", " + text(value) + ">::new", source);
+	}
+
+	@Override
+	public Rust_Expression newMapSize(Rust_Expression map, AbstractToken source)
+	{
+		return method(map, "len", source);
+	}
+
+	@Override
+	public Rust_Expression newMapGet(Rust_Expression map, Rust_Expression key, AbstractToken source)
+	{
+		return method(method(map, "get", source, own(key)), "unwrap", source);
+	}
+
+	@Override
+	public Rust_Expression newMapGetOrDefault(Rust_Expression map, Rust_Expression key, Rust_Expression otherwise, AbstractToken source)
+	{
+		return method(method(map, "get", source, own(key)), "unwrap_or", source, own(otherwise));
+	}
+
+	@Override
+	public Rust_Statement newMapPut(Rust_Expression map, Rust_Expression key, Rust_Expression value, AbstractToken source)
+	{
+		return newExpressionStatement(method(map, "insert", source, own(key), own(value)), source);
+	}
+
+	@Override
+	public Rust_Expression newMapContains(Rust_Expression map, Rust_Expression key, AbstractToken source)
+	{
+		return method(map, "contains", source, own(key));
+	}
+
+	@Override
+	public Rust_Statement newMapRemove(Rust_Expression map, Rust_Expression key, AbstractToken source)
+	{
+		return newExpressionStatement(method(map, "remove", source, own(key)), source);
+	}
+
+	@Override
+	public Rust_Expression newMapKeys(Rust_Expression map, MapOrder order, AbstractToken source)
+	{
+		return method(map, "keys", source);
+	}
+
+	@Override
+	public Rust_Expression newMapValues(Rust_Expression map, MapOrder order, AbstractToken source)
+	{
+		return method(map, "values", source);
+	}
+
+	@Override
+	public Rust_Statement newForEachInMap(String key, String value, Rust_Expression map, MapOrder order, ArrayList<Rust_Statement> body, AbstractToken source)
+	{
+		return newForEachStatement(new ArrayList<String>(java.util.Arrays.asList(key, value)), method(map, "entries", source), body, source);
+	}
+
+	@Override
+	public void addClass(String name, String base, AbstractToken source)
+	{
+		_needSupport = true;
+		_currentClass = new ClassDecl();
+		_currentClass.name = name;
+		if (base != null)
+		{
+			_currentClass.base = _classes.get(base);
+			if (_currentClass.base == null) throw new RuntimeException("The class " + base + " must be added before " + name);
+		}
+		_classes.put(name, _currentClass);
+	}
+
+	@Override
+	public void addField(String name, Rust_Type type, AbstractToken source)
+	{
+		_currentClass.fields.put(Rust_Variable.rustName(name), text(type));
+	}
+
+	@Override
+	public void addConstructor(AbstractToken source)
+	{
+		boolean canThrow = _throwing.contains(_currentClass.name);
+		String name = "init_" + _currentClass.name.toLowerCase();
+		_previousFunction = _currentFunction;
+		_currentFunction = new Rust_Function();
+		_currentReturnType = "()";
+		_currentThrows = canThrow;
+		_currentFunction.newRustFunction(canThrow ? textType("Result<(), Thrown>") : null, name);
+		_currentClass.addMethod(name, _currentFunction, "()", canThrow);
+		_currentClass.constructor = _currentClass.methods.get(name);
+	}
+
+	@Override
+	public void doneClass()
+	{
+		_currentClass = null;
+	}
+
+	@Override
+	public Rust_Expression newObject(String className, ArrayList<Rust_Expression> args, AbstractToken source)
+	{
+		return tried(constructorThrows(_classes.get(className)), call("new_" + className.toLowerCase(), source, own(args).toArray(new Rust_Expression[0])));
+	}
+
+	private boolean constructorThrows(ClassDecl cls)
+	{
+		return cls != null && _throwing.contains(cls.constructorOwner().name);
+	}
+
+	@Override
+	public Rust_Expression newThis(AbstractToken source)
+	{
+		return textExpression("self");
+	}
+
+	@Override
+	public Rust_Expression newFieldGet(Rust_Expression object, String field, AbstractToken source)
+	{
+		return method(fieldOf(object, field, source), "get", source);
+	}
+
+	private static Rust_Expression fieldOf(Rust_Expression object, String field, AbstractToken source)
+	{
+		Rust_Subfield sub = new Rust_Subfield();
+		sub.left = object;
+		sub.dot = new PunctuationPeriod();
+		sub.right = textExpression(Rust_Variable.rustName(field));
+		sub.setTransformationSource(source);
+		return wrapExpression(sub);
+	}
+
+	@Override
+	public Rust_Statement newFieldSet(Rust_Expression object, String field, Rust_Expression value, AbstractToken source)
+	{
+		return newExpressionStatement(method(fieldOf(object, field, source), "set", source, own(value)), source);
+	}
+
+	@Override
+	public Rust_Expression newMethodCall(Rust_Expression object, String method, ArrayList<Rust_Expression> args, AbstractToken source)
+	{
+		return tried(throwsSomewhere(method), Rust_MethodCall.generateMethodCall(object, method, own(args), source));
+	}
+
+	@Override
+	public Rust_Statement newSuperConstructor(ArrayList<Rust_Expression> args, AbstractToken source)
+	{
+		ClassDecl owner = _currentClass.base == null ? null : _currentClass.base.constructorOwner();
+		if (owner == null || owner.constructor == null) return null;
+		return newExpressionStatement(tried(_throwing.contains(owner.name),
+				Rust_MethodCall.generateMethodCall(newThis(source), "init_" + owner.name.toLowerCase(), own(args), source)), source);
+	}
+
+	@Override
+	public Rust_Expression newSuperCall(String method, ArrayList<Rust_Expression> args, AbstractToken source)
+	{
+		ClassDecl owner = _currentClass.base == null ? null : _currentClass.base.owner(method);
+		if (owner == null) throw new RuntimeException("No base of " + _currentClass.name + " has a method " + method);
+		_superCalled.add(owner.name + "." + method);
+		return tried(throwsSomewhere(method), Rust_MethodCall.generateMethodCall(newThis(source), ownName(owner, method), own(args), source));
+	}
+
+	private static String ownName(ClassDecl owner, String method)
+	{
+		return owner.name.toLowerCase() + "_" + method;
+	}
+
+	@Override
+	public void setThrowing(java.util.Set<String> names)
+	{
+		_throwing.addAll(names);
+	}
+
+	@Override
+	public Rust_Statement newThrow(String kind, Rust_Expression message, AbstractToken source)
+	{
+		_needSupport = true;
+		Rust_Expression thrown = call("Thrown::new", source, newLiteralExpression(kind, source), own(message));
+		return Rust_ReturnStatement.generateReturn(call("Err", source, thrown), source);
+	}
+
+	@Override
+	public Rust_Statement newTry(ArrayList<Rust_Statement> body, ArrayList<Catch<Rust_Statement>> catches,
+			ArrayList<Rust_Statement> finallyBody, AbstractToken source)
+	{
+		_needSupport = true;
+		if (finallyBody != null)
+		{
+			// The try and its catches, then the finally, then whatever they ended with
+			ArrayList<Rust_Statement> inner = catches.isEmpty() ? body
+					: new ArrayList<Rust_Statement>(java.util.Arrays.asList(newTry(body, catches, null, source)));
+			Rust_Statement whole = newTry(inner, new ArrayList<Catch<Rust_Statement>>(), null, source);
+			((Rust_TryStatement) whole.getWhich()).setBetween(newBlockStatement(finallyBody, source));
+			return whole;
+		}
+
+		String caught = "problem";
+		for (Catch<Rust_Statement> one : catches)
+		{
+			if (one.name != null) caught = Rust_Variable.rustName(one.name);
+		}
+		Rust_Statement handler = newBlockStatement(new ArrayList<Rust_Statement>(java.util.Arrays.asList(
+				Rust_ReturnStatement.generateReturn(call("Err", source, textExpression(caught)), source))), source);
+		for (int i = catches.size() - 1; i >= 0; i--)
+		{
+			Catch<Rust_Statement> one = catches.get(i);
+			if (one.name != null && !Rust_Variable.rustName(one.name).equals(caught)) throw new RuntimeException("The Rust_Generator needs one name for all the catches of a try");
+			if (one.kinds.isEmpty())
+			{
+				handler = newBlockStatement(one.body, source);
+				continue;
+			}
+			StringBuilder test = new StringBuilder();
+			for (String kind : one.kinds) test.append(test.length() == 0 ? "" : " || ").append(caught).append(".kind == \"").append(kind).append("\"");
+			handler = newBlockStatement(new ArrayList<Rust_Statement>(java.util.Arrays.asList(
+					newIfStatement(textExpression(test.toString()), one.body, new ArrayList<Rust_Statement>(java.util.Arrays.asList(handler)), source))), source);
+		}
+
+		ArrayList<Rust_Statement> closure = new ArrayList<Rust_Statement>(body);
+		for (Rust_Statement stmt : closure) returnFromClosure(stmt);
+		closure.add(textStatement("Ok(None)"));
+		return Rust_TryStatement.generateTry(newBlockStatement(closure, source), _currentReturnType,
+				_currentThrows ? "return Ok(value)" : "return value", caught, handler, source);
+	}
+
+	// A return in the body of a try leaves the closure with Ok(Some(value)); a throw, Err(...), stays
+	private void returnFromClosure(AbstractToken token)
+	{
+		if (token == null) return;
+		if (token instanceof Rust_TryStatement)
+		{
+			((Rust_TryStatement) token).setOnReturn("return Ok(Some(value))"); // Its own body is a closure already
+			returnFromClosure(((Rust_TryStatement) token).handler);
+			return;
+		}
+		if (token instanceof Rust_ReturnStatement)
+		{
+			Rust_ReturnStatement ret = (Rust_ReturnStatement) token;
+			Rust_Expression value = ret.expr != null && ret.expr.getWhich() != null ? ret.expr : null;
+			if (value != null && value.getWhich() instanceof Rust_FunctionCall)
+			{
+				Rust_FunctionCall fn = (Rust_FunctionCall) value.getWhich();
+				String name = text(fn.what);
+				if (name.equals("Err")) return;
+				if (name.equals("Ok") && _currentThrows) value = fn.argList.getPrimaryElement(0);
+			}
+			ret.expr = call("Ok", null, call("Some", null, value == null ? textExpression("()") : own(value)));
+			ret.expr.setPresent(true);
+			return;
+		}
+		if (token instanceof com.eagle.tokens.TokenChooser) returnFromClosure(((com.eagle.tokens.TokenChooser) token).getWhich());
+		else if (token instanceof TokenList)
+		{
+			for (Object one : ((TokenList<?>) token)._elements) returnFromClosure((AbstractToken) one);
+		}
+		else if (token instanceof com.eagle.tokens.TokenSequence)
+		{
+			for (java.lang.reflect.Field field : token.getClass().getFields())
+			{
+				try
+				{
+					if (!java.lang.reflect.Modifier.isStatic(field.getModifiers()) && AbstractToken.class.isAssignableFrom(field.getType())
+							&& field.isAnnotationPresent(com.eagle.tokens.TokenSequence.S.class))
+						returnFromClosure((AbstractToken) field.get(token));
+				}
+				catch (IllegalAccessException ex)
+				{
+					throw new RuntimeException(ex);
+				}
+			}
+		}
+	}
+
+	@Override
+	public Rust_Expression newExceptionMessage(String name, AbstractToken source)
+	{
+		return textExpression(Rust_Variable.rustName(name) + ".message.clone()");
+	}
+
+	private void addText(String text)
+	{
+		Rust_TopElement element = new Rust_TopElement();
+		element.setWhich(new Rust_GeneratedText(text));
+		_program.addTopElement(element);
+	}
+
+	/** What can only be written once every class is known; and main's caller, when main can throw */
+	private void finishObjects()
+	{
+		if (_mainThrows)
+		{
+			_needSupport = true;
+			addText("\nfn main() {\n  if let Err(problem) = run_main() {\n    eprintln!(\"{}: {}\", problem.kind, problem.message);\n    std::process::exit(1);\n  }\n}\n");
+			_mainThrows = false;
+		}
+		for (ClassDecl root : _classes.values())
+		{
+			if (root.base == null) finishFamily(root);
+		}
+		_classes.clear();
+		if (_needSupport) addText(Rust_GeneratedText.SUPPORT);
+		_needSupport = false;
+	}
+
+	private void finishFamily(ClassDecl root)
+	{
+		ArrayList<ClassDecl> family = new ArrayList<ClassDecl>();
+		for (ClassDecl cls : _classes.values())
+		{
+			if (cls.root() == root) family.add(cls);
+		}
+		String fieldsName = root.name + "Fields";
+		String tag = root.name + "Class";
+
+		StringBuilder sb = new StringBuilder("\n#[derive(Clone, Copy, PartialEq)]\nenum " + tag + " { ");
+		for (ClassDecl cls : family) sb.append(cls == root ? "" : ", ").append(cls.name);
+		sb.append(" }\nstruct " + fieldsName + " {\n  class: " + tag + ",\n");
+		java.util.LinkedHashMap<String, String> fields = new java.util.LinkedHashMap<String, String>();
+		for (ClassDecl cls : family)
+		{
+			for (java.util.Map.Entry<String, String> field : cls.fields.entrySet())
+			{
+				String before = fields.put(field.getKey(), field.getValue());
+				if (before != null && !before.equals(field.getValue()))
+				{
+					throw new RuntimeException("The Rust_Generator keeps one field " + field.getKey() + " for all of " + root.name + ", not a " + before + " and a " + field.getValue());
+				}
+			}
+		}
+		for (java.util.Map.Entry<String, String> field : fields.entrySet()) sb.append("  " + field.getKey() + ": Field<" + field.getValue() + ">,\n");
+		sb.append("}\nimpl PartialEq for " + fieldsName + " { fn eq(&self, other: &Self) -> bool { std::ptr::eq(self, other) } }\n");
+		for (ClassDecl cls : family) sb.append("type " + cls.name + " = Rc<" + fieldsName + ">;\n");
+		for (ClassDecl cls : family)
+		{
+			ClassDecl from = cls.constructorOwner();
+			MethodDecl init = from.constructor;
+			boolean canThrow = init != null && init.canThrow;
+			sb.append("fn new_" + cls.name.toLowerCase() + "(" + (init == null ? "" : init.declared()) + ") -> "
+					+ (canThrow ? "Result<" + cls.name + ", Thrown>" : cls.name) + " {\n  let object = Rc::new(" + fieldsName + " { class: " + tag + "::" + cls.name);
+			for (String field : fields.keySet()) sb.append(", " + field + ": Default::default()");
+			sb.append(" });\n");
+			if (init != null) sb.append("  object.init_" + from.name.toLowerCase() + "(" + init.passed() + ")" + (canThrow ? "?" : "") + ";\n");
+			sb.append(canThrow ? "  Ok(object)\n}\n" : "  object\n}\n");
+		}
+
+		// A method that more than one class has, or that a subclass calls by name, is chosen by the tag
+		StringBuilder choices = new StringBuilder();
+		TokenList<Rust_Function> functions = new TokenList<Rust_Function>();
+		functions.setPresent(true);
+		java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<String>();
+		for (ClassDecl cls : family) names.addAll(cls.methods.keySet());
+		for (String name : names)
+		{
+			ArrayList<ClassDecl> owners = new ArrayList<ClassDecl>();
+			boolean named = false;
+			for (ClassDecl cls : family)
+			{
+				if (!cls.methods.containsKey(name)) continue;
+				owners.add(cls);
+				named |= _superCalled.contains(cls.name + "." + name);
+			}
+			MethodDecl first = owners.get(0).methods.get(name);
+			boolean choose = owners.size() > 1 || named;
+			for (ClassDecl owner : owners)
+			{
+				MethodDecl decl = owner.methods.get(name);
+				if (choose) decl.function.id.setValue(ownName(owner, name));
+				if (!decl.returnType.equals(first.returnType) || !decl.paramTypes.equals(first.paramTypes))
+				{
+					throw new RuntimeException("The Rust_Generator needs one signature for " + name + " in " + owners.get(0).name + " and " + owner.name);
+				}
+				functions.addToken(decl.function);
+			}
+			if (!choose) continue;
+			String returns = first.canThrow ? "Result<" + first.returnType + ", Thrown>" : first.returnType;
+			choices.append("fn " + name + "(self: &Rc<Self>" + (first.params.isEmpty() ? "" : ", " + first.declared()) + ")"
+					+ (returns.equals("()") ? "" : " -> " + returns) + " {\n  match self.class {\n");
+			for (ClassDecl cls : family)
+			{
+				ClassDecl owner = cls.owner(name);
+				choices.append("    " + tag + "::" + cls.name + " => "
+						+ (owner == null ? "panic!(\"" + cls.name + " has no method " + name + "\")" : "self." + ownName(owner, name) + "(" + first.passed() + ")") + ",\n");
+			}
+			choices.append("  }\n}\n");
+		}
+		sb.append("#[allow(dead_code)]\nimpl " + fieldsName + " {\n" + choices);
+		addText(sb.toString());
+		for (Rust_Function function : functions._elements)
+		{
+			Rust_TopElement element = new Rust_TopElement();
+			element.setWhich(function);
+			_program.addTopElement(element);
+		}
+		addText("\n}\n");
 	}
 }

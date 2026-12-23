@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.Rust;
 
+import com.eagle.programmar.Rust.Statements.Rust_TryStatement;
+import com.eagle.programmar.Rust.Terminals.Rust_GeneratedText;
 import com.eagle.programmar.Rust.Statements.Rust_Block_Statement;
 import com.eagle.programmar.Rust.Statements.Rust_BreakStatement;
 import com.eagle.programmar.Rust.Statements.Rust_ConstStatement;
@@ -38,6 +40,8 @@ public class Rust_Statement extends TokenChooser implements AbstractStatement
 	public @CHOICE Rust_ReturnStatement XXreturnStatement;
 	public @CHOICE Rust_Use XXuseStatement;
 	public @CHOICE Rust_WhileStatement XXwhileStatement;
+	public @CHOICE Rust_GeneratedText XXgenerated; // Never parsed: the Rust_Generator writes it (Dec 2026)
+	public @CHOICE Rust_TryStatement XXtryStatement; // Never parsed: the Rust_Generator writes it (Dec 2026)
 
 	public @LAST Rust_FunctionCallStatement XXfunctionCall;
 	public @LAST Rust_ExpressionStatement XXexpressionStatement;

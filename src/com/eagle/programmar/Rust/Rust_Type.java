@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Rust;
 
+import com.eagle.programmar.Rust.Terminals.Rust_GeneratedText;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationComma;
@@ -94,6 +95,7 @@ public class Rust_Type extends TokenChooser implements AbstractType
 	// Added on the shane branch, Dec 2026: (T1, T2) and fn(T) -> R, for the generator
 	public @CHOICE Rust_TupleType XXtupleType;
 	public @CHOICE Rust_FnPointerType XXfnPointerType;
+	public @CHOICE Rust_GeneratedText XXgenerated; // Never parsed: the Rust_Generator writes it (Dec 2026)
 
 //	public static class Rust_GenericType extends TokenSequence
 //	{

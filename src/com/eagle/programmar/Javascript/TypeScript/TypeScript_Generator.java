@@ -1289,7 +1289,7 @@ public class TypeScript_Generator
 	{
 		if (separator != null) return method(string, "split", source, separator);
 		// Runs of anything but white space; null when there are none
-		Javascript_Expression pattern = call("RegExp", source, newLiteralExpression("[^ \\\\t\\\\r\\\\n]+", source), newLiteralExpression("g", source));
+		Javascript_Expression pattern = call("RegExp", source, newLiteralExpression("[^ \\t\\r\\n]+", source), newLiteralExpression("g", source));
 		return Javascript_NullishExpression.generateNullish(method(string, "match", source, pattern),
 				newList(null, new ArrayList<Javascript_Expression>(), source), source);
 	}

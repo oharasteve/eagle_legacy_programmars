@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.Rust;
 
+import com.eagle.programmar.Rust.Expressions.Rust_Tried;
+import com.eagle.programmar.Rust.Terminals.Rust_GeneratedText;
 import com.eagle.programmar.Rust.Expressions.Rust_AdditiveExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_AsExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_AssignmentExpression;
@@ -108,6 +110,8 @@ public class Rust_Expression extends PrecedenceChooser implements AbstractExpres
 	public @P(220) Rust_PrintlnFunction printlnStatement;
 	public @P(230) Rust_TypeExpression typeExpression;
 	public @P(240) Rust_ClassCreationExpression createExpression;
+	public @P(250) Rust_GeneratedText generated; // Never parsed: the Rust_Generator writes it (Dec 2026)
+	public @P(260) Rust_Tried tried; // Never parsed: the Rust_Generator writes it (Dec 2026)
 	
 	///////////////////////////////////////////////
 	// Binary expressions
