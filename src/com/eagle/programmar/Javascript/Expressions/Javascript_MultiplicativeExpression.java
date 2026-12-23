@@ -80,7 +80,7 @@ public class Javascript_MultiplicativeExpression extends PrecedenceOperator
 			// A number has no integer division: Math.trunc(a / b), as Java and C divide integers
 			ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
 			args.add(newMultiplicative(leftExpr, "/", rightExpr, source));
-			return Javascript_FunctionCall.generateInvocation(Javascript_Variable.newVariable("Math.trunc"),
+			return Javascript_FunctionCall.generateInvocation(Javascript_Variable.newWrittenVariable("Math.trunc"),
 					args, null, source);
 		case REMAINDER:
 			return newMultiplicative(leftExpr, "%", rightExpr, source);

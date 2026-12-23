@@ -157,7 +157,11 @@ public class Javascript_Variable extends TokenSequence implements EagleRunnable,
 			"arguments", "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else",
 			"enum", "eval", "export", "extends", "finally", "for", "function", "if", "implements", "import", "in", "instanceof",
 			"interface", "let", "new", "package", "private", "protected", "public", "return", "static", "switch", "throw", "try",
-			"typeof", "var", "void", "while", "with", "yield"));
+			"typeof", "var", "void", "while", "with", "yield",
+			// What the generated code itself calls
+			"compareNumbers", "console", "process", "globalThis", "undefined", "NaN", "Infinity", "parseInt", "parseFloat", "String", "Number",
+			"Boolean", "BigInt", "Symbol", "Object", "Array", "Map", "Set", "Date", "RegExp", "Math", "JSON", "Intl", "Error", "Promise",
+			"DataView", "ArrayBuffer"));
 	static
 	{
 		NOT_NAMES.addAll(java.util.Arrays.asList(com.eagle.programmar.Javascript.TypeScript.TS_Support.NAMES));

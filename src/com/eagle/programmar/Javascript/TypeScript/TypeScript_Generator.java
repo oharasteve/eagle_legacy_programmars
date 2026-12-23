@@ -199,7 +199,7 @@ public class TypeScript_Generator
 				// main(args): what follows 'node program.ts' on the command line
 				ArrayList<Javascript_Expression> two = new ArrayList<Javascript_Expression>();
 				two.add(newNumberExpression("2", null));
-				mainArgs.add(newMethodInvocation(newVariable("process.argv.slice"), two, null, null));
+				mainArgs.add(newMethodInvocation(Javascript_Variable.newWrittenVariable("process.argv.slice"), two, null, null));
 			}
 			Javascript_Expression callMain = newMethodInvocation(newVariable(mainName()), mainArgs, null, null);
 			_program.elements.addToken(Javascript_Program.generateTopElement(newExpressionStatement(callMain, null)));
@@ -392,7 +392,7 @@ public class TypeScript_Generator
 		{
 			args.add(code);
 		}
-		Javascript_Expression exit = newMethodInvocation(newVariable("process.exit"), args, null, source);
+		Javascript_Expression exit = newMethodInvocation(Javascript_Variable.newWrittenVariable("process.exit"), args, null, source);
 		return newExpressionStatement(exit, source);
 	}
 
@@ -618,7 +618,7 @@ public class TypeScript_Generator
 	{
 		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
 		args.add(expr);
-		return newMethodInvocation(newVariable("Math.abs"), args, null, source);
+		return newMethodInvocation(Javascript_Variable.newWrittenVariable("Math.abs"), args, null, source);
 	}
 
 	@Override
@@ -678,7 +678,7 @@ public class TypeScript_Generator
 
 		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
 		args.add(expr);
-		return newMethodInvocation(newVariable("Math.trunc"), args, null, source);
+		return newMethodInvocation(Javascript_Variable.newWrittenVariable("Math.trunc"), args, null, source);
 	}
 
 	@Override
@@ -794,7 +794,7 @@ public class TypeScript_Generator
 	{
 		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
 		args.add(expr);
-		return newMethodInvocation(newVariable("parseInt"), args, null, source);
+		return newMethodInvocation(Javascript_Variable.newWrittenVariable("parseInt"), args, null, source);
 	}
 
 	@Override
@@ -1112,7 +1112,7 @@ public class TypeScript_Generator
 	{
 		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
 		args.add(expr);
-		return Javascript_FunctionCall.generateInvocation(newVariable("Number.isInteger"), args, null, source);
+		return Javascript_FunctionCall.generateInvocation(Javascript_Variable.newWrittenVariable("Number.isInteger"), args, null, source);
 	}
 
 	// Strings compare by char code with < and >, as C#'s ordinal comparison does
@@ -1158,6 +1158,12 @@ public class TypeScript_Generator
 	private static ArrayList<Javascript_Expression> args(Javascript_Expression... exprs)
 	{
 		return new ArrayList<Javascript_Expression>(java.util.Arrays.asList(exprs));
+	}
+
+	/** A name of our own or of the language, as it is */
+	private static Javascript_Expression ours(String text)
+	{
+		return wrapExpression(Javascript_VariableExpression.generateVariable(Javascript_Variable.newWrittenVariable(text), null));
 	}
 
 	private static Javascript_Expression name(String text)
@@ -1282,12 +1288,12 @@ public class TypeScript_Generator
 				compare.addStatement(newReturnStatement(newAdditiveExpression(null, name("a"), AdditiveEnum.MINUS, name("b"), source), source));
 				_allFunctions.add(compare);
 			}
-			return method(copy, "sort", source, name("compareNumbers"));
+			return method(copy, "sort", source, ours("compareNumbers"));
 		case LONG:
 		case BOOLEAN:
 		case TUPLE:
 			_library.need("CompareKeys");
-			return method(copy, "sort", source, name("compareKeys"));
+			return method(copy, "sort", source, ours("compareKeys"));
 		default:
 			throw new RuntimeException("The TypeScript_Generator cannot sort a list of " + element + " yet");
 		}
@@ -1468,7 +1474,7 @@ public class TypeScript_Generator
 	@Override
 	public Javascript_Statement newSuperConstructor(ArrayList<Javascript_Expression> args, AbstractToken source)
 	{
-		return newExpressionStatement(newMethodInvocation(newVariable("super"), args, null, source), source);
+		return newExpressionStatement(newMethodInvocation(Javascript_Variable.newWrittenVariable("super"), args, null, source), source);
 	}
 
 	@Override
@@ -1679,7 +1685,7 @@ public class TypeScript_Generator
 	@Override
 	public Javascript_Expression newNull(TS_Type inner, AbstractToken source)
 	{
-		return name("null");
+		return ours("null");
 	}
 
 	@Override
@@ -1691,7 +1697,7 @@ public class TypeScript_Generator
 	@Override
 	public Javascript_Expression newIsNull(Javascript_Expression nullable, AbstractToken source)
 	{
-		return newParenthesizedExpression(newRelationalExpression(null, nullable, RelationalEnum.EQUALS, name("null"), source), source);
+		return newParenthesizedExpression(newRelationalExpression(null, nullable, RelationalEnum.EQUALS, ours("null"), source), source);
 	}
 
 	@Override
@@ -1709,7 +1715,7 @@ public class TypeScript_Generator
 	@Override
 	public Javascript_Expression newMapFind(Javascript_Expression map, Javascript_Expression key, AbstractToken source)
 	{
-		return newNullOrElse(method(map, "get", source, key), name("null"), source);
+		return newNullOrElse(method(map, "get", source, key), ours("null"), source);
 	}
 
 	@Override

@@ -167,7 +167,7 @@ public class Javascript_FunctionCall extends PrimaryOperator
 			}
 			args.add(Javascript_StringFunction.generateStringForSure(line, source));
 		}
-		return generateInvocation(Javascript_Variable.newVariable(function), args, null, source);
+		return generateInvocation(Javascript_Variable.newWrittenVariable(function), args, null, source);
 	}
 
 	public static Javascript_Expression generatePrintFunc(ArrayList<Javascript_Expression> pieces,
