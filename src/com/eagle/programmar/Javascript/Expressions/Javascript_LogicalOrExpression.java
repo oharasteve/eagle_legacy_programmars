@@ -20,6 +20,7 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_LogicalOrExpression extends PrecedenceOperator
 		implements EagleRunnable, EagleTransformableExpression
@@ -43,5 +44,24 @@ public class Javascript_LogicalOrExpression extends PrecedenceOperator
 		JsRuntime rt = JsRuntime.of(interpreter);
 		EagleValue a = rt.eval(left);
 		interpreter.pushEagleValue(JsValues.truthy(a) ? a : rt.eval(right));
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Expression generateLogicalOr(Javascript_Expression leftExpr, LogicalOrEnum oper,
+			Javascript_Expression rightExpr, AbstractToken source)
+	{
+		if (oper == LogicalOrEnum.XOR)
+		{
+			// TypeScript has no ^ for booleans: two booleans differ
+			Javascript_Expression differ = Javascript_EqualityExpression.generateEquality(
+					leftExpr, "!==", rightExpr, source);
+			return Javascript_Parenthesized_Expression.generateParentheses(differ, source);
+		}
+
+		Javascript_LogicalOrExpression orExpr = new Javascript_LogicalOrExpression();
+		orExpr.left = leftExpr;
+		orExpr.right = rightExpr;
+		orExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(orExpr);
 	}
 }

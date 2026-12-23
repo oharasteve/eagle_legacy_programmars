@@ -67,8 +67,9 @@ import com.eagle.programmar.Javascript.Terminals.Javascript_RegularExpression;
 import com.eagle.tokens.PrecedenceChooser;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.PrecedenceOperator.AllowedPrecedence;
+import com.eagle.tokens.interfaces.AbstractExpression;
 
-public class Javascript_Expression extends PrecedenceChooser
+public class Javascript_Expression extends PrecedenceChooser implements AbstractExpression
 {
 	private static OperatorList _operators = new OperatorList();
 

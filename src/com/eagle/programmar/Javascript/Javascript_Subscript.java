@@ -10,6 +10,6 @@ import com.eagle.tokens.punctuation.PunctuationRightBracket;
 public class Javascript_Subscript extends TokenSequence
 {
 	public @S(10) PunctuationLeftBracket leftBracket;
-	public @S(20) Javascript_Expression expr;
-	public @S(30) PunctuationRightBracket rightBracket;
+	public @S(20) @NOSPACE Javascript_Expression expr;
+	public @S(30) @NOSPACE PunctuationRightBracket rightBracket;
 }

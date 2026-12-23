@@ -49,7 +49,7 @@ public class Javascript_Program extends AbstractLanguage
 		return "http://www.w3schools.com/js/";
 	}
 
-	public @S(10) @OPT TokenList<Javascript_TopElement> elements;
+	public @S(10) @OPT @NEWLINE TokenList<Javascript_TopElement> elements;
 
 	public static class Javascript_TopElement extends TokenChooser
 	{
@@ -186,5 +186,13 @@ public class Javascript_Program extends AbstractLanguage
 		JsRuntime rt = JsRuntime.of(interpreter);
 		for (Javascript_TopElement element : elements._elements) rt.hoistOne(element.getWhich());
 		for (Javascript_TopElement element : elements._elements) interpreter.tryToInterpret(element);
+	}
+
+	// Added on the shane branch, Dec 2026: one top-level piece, as the TypeScript_Generator writes it
+	public static Javascript_TopElement generateTopElement(AbstractToken token)
+	{
+		Javascript_TopElement element = new Javascript_TopElement();
+		element.setWhich(token);
+		return element;
 	}
 }

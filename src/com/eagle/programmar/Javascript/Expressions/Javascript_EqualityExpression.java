@@ -23,6 +23,7 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_EqualityExpression extends PrecedenceOperator
 		implements EagleRunnable, EagleTransformableExpression
@@ -70,5 +71,17 @@ public class Javascript_EqualityExpression extends PrecedenceOperator
 		boolean strict = oper.length() == 3;
 		boolean equal = strict ? JsValues.strictEquals(a, b) : JsValues.looseEquals(a, b);
 		interpreter.pushBool(oper.startsWith("!") ? !equal : equal);
+	}
+
+	// Added on the shane branch, Dec 2026: === and !==, for the TypeScript_Generator
+	public static Javascript_Expression generateEquality(Javascript_Expression leftExpr, String oper,
+			Javascript_Expression rightExpr, AbstractToken source)
+	{
+		Javascript_EqualityExpression eqExpr = new Javascript_EqualityExpression();
+		eqExpr.left = leftExpr;
+		eqExpr.operator.setValue(oper);
+		eqExpr.right = rightExpr;
+		eqExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(eqExpr);
 	}
 }

@@ -17,6 +17,9 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.tokens.AbstractToken;
+import com.eagle.programmar.Javascript.Javascript_Expression;
 
 public class Javascript_BuiltInVar extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
@@ -54,5 +57,31 @@ public class Javascript_BuiltInVar extends PrimaryOperator
 		default:
 			throw new RuntimeException("Can't handle BuiltIn: " + builtinConstant);
 		}
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Expression generateBuiltIn(BuiltInEnum builtin, AbstractToken source)
+	{
+		Javascript_BuiltInVar built = new Javascript_BuiltInVar();
+		switch (builtin)
+		{
+		case TRUE:
+			built.builtinConstant.setValue("true");
+			break;
+		case FALSE:
+			built.builtinConstant.setValue("false");
+			break;
+		case NULL:
+			built.builtinConstant.setValue("null");
+			break;
+		case SELF:
+			built.builtinConstant.setValue("this");
+			break;
+		case SUPER:
+			built.builtinConstant.setValue("super");
+			break;
+		}
+		built.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(built);
 	}
 }

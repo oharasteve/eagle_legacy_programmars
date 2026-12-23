@@ -31,6 +31,8 @@ import com.eagle.tokens.punctuation.PunctuationEquals;
 import com.eagle.tokens.punctuation.PunctuationSemicolon;
 import com.eagle.transform.EagleTransformableStatementList;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TS_Type;
+import com.eagle.programmar.Javascript.Terminals.Javascript_KeywordChoice;
 
 public class Javascript_Data extends TokenSequence
 		implements EagleRunnable, EagleTransformableStatementList
@@ -42,7 +44,7 @@ public class Javascript_Data extends TokenSequence
 	public @S(26) @OPT TS_TypeAnnotation tsType;
 	public @S(30) @OPT Javascript_InitData init;
 	public @S(40) @OPT TokenList<Javascript_More_Variables> moreVars;
-	public @S(50) @OPT PunctuationSemicolon semicolon;
+	public @S(50) @OPT @NOSPACE PunctuationSemicolon semicolon;
 
 	/** A name, or (since Oct 2026, shane branch) a destructuring pattern. */
 	public static class Javascript_DeclarationTarget extends TokenChooser
@@ -152,5 +154,48 @@ public class Javascript_Data extends TokenSequence
 		if (JsRuntime.has(moreVars))
 			for (Javascript_More_Variables more : moreVars._elements)
 				rt.bindPattern(more.target.getWhich(), more.init != null && more.init.isPresent() ? rt.eval(more.init.expr) : JsValues.undefined(), true);
+	}
+
+	// Added on the shane branch, Dec 2026: 'let' or 'const', as the TypeScript_Generator writes it
+	public static Javascript_Data newDataDeclaration(StaticEnum isStatic, String name, Javascript_Expression size,
+			TS_Type type, Javascript_Expression initial, AbstractToken source)
+	{
+		if (name.equalsIgnoreCase("true") || name.equalsIgnoreCase("false"))
+		{
+			// Sorry, cannot redefine true or false
+			return null;
+		}
+
+		Javascript_Data data = new Javascript_Data();
+
+		// A 'const' must have its value at once
+		boolean isConst = (isStatic == StaticEnum.CONST && initial != null);
+		data.type = new Javascript_Type();
+		data.type.setWhich(new Javascript_KeywordChoice(isConst ? "const" : "let"));
+
+		// Set data name and type
+		data.target = new Javascript_DeclarationTarget();
+		Javascript_Variable_Definition id = new Javascript_Variable_Definition();
+		id.setValue(name);
+		data.target.setWhich(id);
+		if (type != null)
+		{
+			data.tsType = TS_TypeAnnotation.generateAnnotation(type);
+			data.tsType.setPresent(true);
+		}
+
+		// Set the initial value, if any
+		if (initial != null)
+		{
+			data.init = new Javascript_InitData();
+			data.init.setPresent(true);
+			data.init.equals = new PunctuationEquals();
+			data.init.expr = initial;
+		}
+
+		data.semicolon = new PunctuationSemicolon();
+		data.semicolon.setPresent(true);
+		data.setTransformationSource(source);
+		return data;
 	}
 }

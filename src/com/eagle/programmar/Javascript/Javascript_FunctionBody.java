@@ -11,7 +11,7 @@ import com.eagle.tokens.punctuation.PunctuationRightBrace;
 
 public class Javascript_FunctionBody extends TokenSequence
 {
-	public @S(10) PunctuationLeftBrace leftBrace;
-	public @S(20) @OPT TokenList<Javascript_StatementOrComment> statements;
-	public @S(30) PunctuationRightBrace rightBrace;
+	public @S(10) @INDENT PunctuationLeftBrace leftBrace;
+	public @S(20) @OPT @NEWLINE TokenList<Javascript_StatementOrComment> statements;
+	public @S(30) @OUTDENT PunctuationRightBrace rightBrace;
 }

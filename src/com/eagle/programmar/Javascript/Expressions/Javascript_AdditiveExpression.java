@@ -22,6 +22,8 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.programmar.Javascript.Terminals.Javascript_Number;
 
 public class Javascript_AdditiveExpression extends PrecedenceOperator
 		implements EagleRunnable, EagleTransformableExpression
@@ -61,5 +63,45 @@ public class Javascript_AdditiveExpression extends PrecedenceOperator
 		if (_metrics == null) _metrics = new Operator2Metrics(interpreter._metrics, operator, oper);
 		_metrics.operated(a.getType(), b.getType());
 		interpreter.pushEagleValue(Javascript_AssignmentExpression.combine(oper, a, b));
+	}
+
+	// Added on the shane branch, Dec 2026: + and -, for the TypeScript_Generator
+	public static Javascript_Expression generateAdditive(Oper2Types types, Javascript_Expression leftExpr,
+			AdditiveEnum oper, Javascript_Expression rightExpr, AbstractToken source)
+	{
+		// Don't bother if both are constants, just use the sum (or difference) directly
+		AbstractToken whichLeft = leftExpr.getWhich();
+		AbstractToken whichRight = rightExpr.getWhich();
+		if (whichLeft instanceof Javascript_Number && whichRight instanceof Javascript_Number)
+		{
+			try
+			{
+				int left = Integer.parseInt(((Javascript_Number) whichLeft).getValue());
+				int right = Integer.parseInt(((Javascript_Number) whichRight).getValue());
+				int result = (oper == AdditiveEnum.PLUS) ? left + right : left - right;
+				return Javascript_Number.generateNumberExpression(Integer.toString(result), source);
+			}
+			catch (Exception ex)
+			{
+				// Ignore errors
+			}
+		}
+
+		Javascript_AdditiveExpression addExpr = new Javascript_AdditiveExpression();
+		addExpr.left = leftExpr;
+		addExpr.right = rightExpr;
+		switch (oper)
+		{
+		case PLUS:
+			addExpr.operator.setValue("+");
+			break;
+		case MINUS:
+			addExpr.operator.setValue("-");
+			// a - (b + c) and a - (b - c) keep their parentheses
+			addExpr.right = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(rightExpr, source);
+			break;
+		}
+		addExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(addExpr);
 	}
 }

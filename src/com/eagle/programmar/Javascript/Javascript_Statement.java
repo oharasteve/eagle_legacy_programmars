@@ -22,8 +22,9 @@ import com.eagle.programmar.Javascript.Statements.Javascript_TryStatement;
 import com.eagle.programmar.Javascript.Statements.Javascript_WhileStatement;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.punctuation.PunctuationSemicolon;
+import com.eagle.tokens.interfaces.AbstractStatement;
 
-public class Javascript_Statement extends TokenChooser
+public class Javascript_Statement extends TokenChooser implements AbstractStatement
 {
 	public @FIRST Javascript_StatementBlock XXblock;
 	public @CHOICE TS_Statements.TS_InterfaceStatement XXtsInterface;

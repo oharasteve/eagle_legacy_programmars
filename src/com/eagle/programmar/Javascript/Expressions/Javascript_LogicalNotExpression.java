@@ -19,12 +19,13 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_LogicalNotExpression extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) Javascript_PunctuationChoice notOperator = new Javascript_PunctuationChoice("!", "!!");
-	public @S(20) Javascript_Expression expr;
+	public @S(20) @NOSPACE Javascript_Expression expr;
 
 	@Override
 	public AbstractExpression transformExpression(EagleTransformer transformer,
@@ -39,5 +40,15 @@ public class Javascript_LogicalNotExpression extends PrimaryOperator
 	{
 		boolean v = JsValues.truthy(JsRuntime.of(interpreter).eval(expr));
 		interpreter.pushBool("!!".equals(notOperator.getValue()) ? v : !v);
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Expression generateLogicalNot(Javascript_Expression expr, AbstractToken source)
+	{
+		Javascript_LogicalNotExpression notExpr = new Javascript_LogicalNotExpression();
+		notExpr.notOperator.setValue("!");
+		notExpr.expr = expr;
+		notExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(notExpr);
 	}
 }

@@ -23,6 +23,7 @@ import com.eagle.programmar.Javascript.Terminals.Javascript_Punctuation;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.punctuation.PunctuationColon;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_TrueFalseExpression extends PrecedenceOperator implements EagleRunnable, EagleTransformableExpression
 {
@@ -49,5 +50,18 @@ public class Javascript_TrueFalseExpression extends PrecedenceOperator implement
 				transformer.transformExpression(generator, left),
 				transformer.transformExpression(generator, middle),
 				transformer.transformExpression(generator, right), this);
+	}
+
+	// Added on the shane branch, Dec 2026: cond ? a : b, for the TypeScript_Generator
+	public static Javascript_Expression generateConditional(Javascript_Expression cond, Javascript_Expression whenTrue,
+			Javascript_Expression whenFalse, AbstractToken source)
+	{
+		Javascript_TrueFalseExpression condExpr = new Javascript_TrueFalseExpression();
+		condExpr.left = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(cond, source);
+		condExpr.middle = whenTrue;
+		condExpr.colon = new PunctuationColon();
+		condExpr.right = whenFalse;
+		condExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(condExpr);
 	}
 }

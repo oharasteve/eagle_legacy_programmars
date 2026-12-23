@@ -27,6 +27,10 @@ import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
 import com.eagle.transform.EagleTransformableStatement;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.programmar.Javascript.Javascript_Statement;
+import com.eagle.tokens.AbstractToken;
+import com.eagle.programmar.Javascript.Expressions.Javascript_Parenthesized_Expression;
 
 public class Javascript_IfStatement extends TokenSequence
 		implements AbstractStatement, EagleRunnableWithResult,
@@ -34,9 +38,9 @@ public class Javascript_IfStatement extends TokenSequence
 {
 	public @S(10) @DOC("js_if_else.asp") Javascript_Keyword IF = new Javascript_Keyword("if");
 	public @S(20) PunctuationLeftParen leftParen;
-	public @S(30) SeparatedList<Javascript_Expression, PunctuationComma> conditions;
+	public @S(30) @NOSPACE SeparatedList<Javascript_Expression, PunctuationComma> conditions;
 	public @S(40) @OPT TokenList<Javascript_Comment> comment1;
-	public @S(50) PunctuationRightParen rightParen;
+	public @S(50) @NOSPACE PunctuationRightParen rightParen;
 	public @S(60) @OPT TokenList<Javascript_Comment> comments2;
 	public @S(70) Javascript_Element thenStatement;
 	public @S(80) @OPT TokenList<Javascript_Comment> comments3;
@@ -46,7 +50,7 @@ public class Javascript_IfStatement extends TokenSequence
 
 	public static class Javascript_IfElseClause extends TokenSequence
 	{
-		public @S(10) Javascript_Keyword ELSE = new Javascript_Keyword("else");
+		public @S(10) @NEWLINE Javascript_Keyword ELSE = new Javascript_Keyword("else");
 		public @S(20) @OPT Javascript_Comment comment;
 		public @S(30) Javascript_Element elseStatement;
 	}
@@ -110,5 +114,74 @@ public class Javascript_IfStatement extends TokenSequence
 		}
 
 		return generator.newIfStatement1(cond, thenPart, elsePart, this);
+	}
+
+	// Added on the shane branch, Dec 2026: if and else, for the TypeScript_Generator
+	public static Javascript_Statement generateIfElseOne(Javascript_Expression cond,
+			Javascript_Statement thenStmt, Javascript_Statement elseStmt, AbstractToken source)
+	{
+		Javascript_IfStatement ifStmt = new Javascript_IfStatement();
+		ifStmt.leftParen = new PunctuationLeftParen();
+		ifStmt.rightParen = new PunctuationRightParen();
+
+		// Remove redundant parens
+		ifStmt.conditions = new SeparatedList<Javascript_Expression, PunctuationComma>();
+		ifStmt.conditions.addPrimaryElement(Javascript_Parenthesized_Expression.removeParentheses(cond));
+
+		ifStmt.thenStatement = Javascript_Element.generateElement(thenStmt);
+
+		if (elseStmt != null)
+		{
+			ifStmt.elseClause = new Javascript_IfElseClause();
+			ifStmt.elseClause.setPresent(true);
+			ifStmt.elseClause.elseStatement = Javascript_Element.generateElement(elseStmt);
+		}
+
+		ifStmt.setTransformationSource(source);
+		return TypeScript_Generator.wrapStatement(ifStmt);
+	}
+
+	public static Javascript_Statement generateIfElseMany(Javascript_Expression cond,
+			ArrayList<Javascript_Statement> thenStatements,
+			ArrayList<Javascript_Statement> elseStatements, AbstractToken source)
+	{
+		Javascript_Statement thenBlock = Javascript_StatementBlock.generateBlock(thenStatements, source);
+
+		Javascript_Statement elseBlock = null;
+		if (elseStatements != null && elseStatements.size() > 0)
+		{
+			elseBlock = Javascript_StatementBlock.generateBlock(elseStatements, source);
+		}
+
+		return generateIfElseOne(cond, thenBlock, elseBlock, source);
+	}
+
+	public static Javascript_Statement generateIfElseIfMany(Javascript_Expression cond,
+			ArrayList<Javascript_Statement> ifTrue, ArrayList<Javascript_Expression> elseIfConds,
+			ArrayList<ArrayList<Javascript_Statement>> elseIfParts,
+			ArrayList<Javascript_Statement> ifFalse, AbstractToken source)
+	{
+		Javascript_Statement thenBlock;
+		Javascript_Statement currElse = null;
+		if (ifFalse != null)
+		{
+			currElse = Javascript_StatementBlock.generateBlock(ifFalse, source);
+		}
+
+		// Work from the bottom (last else) up to the top (first condition)
+		if (elseIfConds != null)
+		{
+			int countElIfs = elseIfConds.size();
+			for (int i = countElIfs-1; i >= 0; i--)
+			{
+				Javascript_Expression currCond = elseIfConds.get(i);
+				ArrayList<Javascript_Statement> currThen = elseIfParts.get(i);
+				thenBlock = Javascript_StatementBlock.generateBlock(currThen, source);
+				currElse = generateIfElseOne(currCond, thenBlock, currElse, source);
+			}
+		}
+
+		thenBlock = Javascript_StatementBlock.generateBlock(ifTrue, source);
+		return generateIfElseOne(cond, thenBlock, currElse, source);
 	}
 }

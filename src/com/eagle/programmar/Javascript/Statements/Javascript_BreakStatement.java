@@ -16,6 +16,9 @@ import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.tokens.punctuation.PunctuationSemicolon;
 import com.eagle.transform.EagleTransformableStatement;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.programmar.Javascript.Javascript_Statement;
+import com.eagle.tokens.AbstractToken;
 
 public class Javascript_BreakStatement extends TokenSequence
 		implements AbstractStatement, EagleRunnableWithResult,
@@ -23,7 +26,7 @@ public class Javascript_BreakStatement extends TokenSequence
 {
 	public @S(10) @DOC("js_break.asp") Javascript_Keyword BREAK = new Javascript_Keyword("break");
 	public @S(20) @OPT Javascript_Identifier_Reference label;
-	public @S(30) @OPT PunctuationSemicolon semicolon;
+	public @S(30) @OPT @NOSPACE PunctuationSemicolon semicolon;
 
 	@Override
 	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
@@ -36,5 +39,15 @@ public class Javascript_BreakStatement extends TokenSequence
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
 		return generator.newBreakStatement(this);
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Statement generateBreak(AbstractToken source)
+	{
+		Javascript_BreakStatement breakStmt = new Javascript_BreakStatement();
+		breakStmt.semicolon = new PunctuationSemicolon();
+		breakStmt.semicolon.setPresent(true);
+		breakStmt.setTransformationSource(source);
+		return TypeScript_Generator.wrapStatement(breakStmt);
 	}
 }

@@ -12,6 +12,7 @@ import com.eagle.programmar.Javascript.Runtime.JsValues;
 import com.eagle.programmar.Javascript.Runtime.JsRuntime;
 import com.eagle.programmar.Javascript.Terminals.Javascript_Punctuation;
 import com.eagle.tokens.PrecedenceOperator;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_Power_Expression extends PrecedenceOperator implements EagleRunnable
 {
@@ -27,5 +28,16 @@ public class Javascript_Power_Expression extends PrecedenceOperator implements E
 		EagleValue b = rt.eval(right);
 		String oper = "**";
 		interpreter.pushEagleValue(Javascript_AssignmentExpression.combine(oper, a, b));
+	}
+
+	// Added on the shane branch, Dec 2026: a ** b, for the TypeScript_Generator
+	public static Javascript_Expression generatePower(Javascript_Expression leftExpr, Javascript_Expression rightExpr,
+			AbstractToken source)
+	{
+		Javascript_Power_Expression power = new Javascript_Power_Expression();
+		power.left = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(leftExpr, source);
+		power.right = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(rightExpr, source);
+		power.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(power);
 	}
 }

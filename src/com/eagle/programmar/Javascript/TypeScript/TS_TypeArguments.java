@@ -13,6 +13,6 @@ import com.eagle.tokens.punctuation.PunctuationComma;
 public class TS_TypeArguments extends TokenSequence
 {
 	public @S(10) @NOSPACE Javascript_Punctuation open = new Javascript_Punctuation("<");
-	public @S(20) SeparatedList<TS_Type, PunctuationComma> arguments;
+	public @S(20) @NOSPACE SeparatedList<TS_Type, PunctuationComma> arguments;
 	public @S(30) @NOSPACE Javascript_Punctuation close = new Javascript_Punctuation(">");
 }

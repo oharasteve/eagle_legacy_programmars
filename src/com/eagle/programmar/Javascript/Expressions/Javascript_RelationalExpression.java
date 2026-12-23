@@ -22,6 +22,7 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_RelationalExpression extends PrecedenceOperator
 		implements EagleRunnable, EagleTransformableExpression
@@ -80,5 +81,40 @@ public class Javascript_RelationalExpression extends PrecedenceOperator
 		case ">=": interpreter.pushBool(c >= 0); return;
 		}
 		throw new RuntimeException("Unexpected relational operator: " + oper);
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator; strings compare with the same operators
+	public static Javascript_Expression generateRelational(Oper2Types types, Javascript_Expression leftExpr,
+			RelationalEnum relOp, Javascript_Expression rightExpr, AbstractToken source)
+	{
+		String oper;
+		switch (relOp)
+		{
+		case EQUALS:
+			return Javascript_EqualityExpression.generateEquality(leftExpr, "===", rightExpr, source);
+		case NOT_EQUALS:
+			return Javascript_EqualityExpression.generateEquality(leftExpr, "!==", rightExpr, source);
+		case LESS_THAN:
+			oper = "<";
+			break;
+		case LESS_EQUALS:
+			oper = "<=";
+			break;
+		case GREATER_THAN:
+			oper = ">";
+			break;
+		case GREATER_EQUALS:
+			oper = ">=";
+			break;
+		default:
+			throw new RuntimeException("Unable to handle operator " + relOp);
+		}
+
+		Javascript_RelationalExpression relExp = new Javascript_RelationalExpression();
+		relExp.left = leftExpr;
+		relExp.operator.setValue(oper);
+		relExp.right = rightExpr;
+		relExp.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(relExp);
 	}
 }

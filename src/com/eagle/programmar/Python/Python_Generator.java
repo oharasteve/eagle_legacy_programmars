@@ -824,14 +824,7 @@ public class Python_Generator
 		throw new RuntimeException("The Python_Generator has no word for a function type yet");
 	}
 
-	// Added on the shane branch, Dec 2026, for Java as a source language: length only so far
-
-	@Override
-	public Python_Expression newStripFunction(Python_Expression expr, boolean leading, boolean trailing,
-			AbstractToken source)
-	{
-		throw new RuntimeException("The Python_Generator has no word for strip yet");
-	}
+	// Added on the shane branch, Dec 2026, for Java as a source language
 
 	@Override
 	public Python_Expression newArrayLength(Python_Expression expr, AbstractToken source)
@@ -840,21 +833,8 @@ public class Python_Generator
 	}
 
 	@Override
-	public Python_Type newArrayType(Python_Type elementType, AbstractToken source)
-	{
-		throw new RuntimeException("The Python_Generator has no word for an array type yet");
-	}
-
-	@Override
 	public Python_Expression newArrayElement(String name, Python_Expression index, AbstractToken source)
 	{
 		return newVariableExpression(name, SubscriptEnum.FIRST_IS_ZERO, index, source);
-	}
-
-	@Override
-	public Python_Expression newFunctionValueCall(Python_Expression function, String methodName,
-			ArrayList<Python_Expression> args, AbstractToken source)
-	{
-		throw new RuntimeException("The Python_Generator has no word for a function value yet");
 	}
 }

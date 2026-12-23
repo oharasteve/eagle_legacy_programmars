@@ -26,6 +26,7 @@ import com.eagle.tokens.interfaces.AbstractType;
 import com.eagle.tokens.interfaces.AbstractVariable;
 import com.eagle.transform.EagleTransformableExpression;
 import com.eagle.transform.EagleTransformer;
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 
 public class Javascript_AssignmentExpression extends PrecedenceOperator
 		implements EagleRunnable, EagleTransformableExpression
@@ -172,5 +173,37 @@ public class Javascript_AssignmentExpression extends PrecedenceOperator
 		case "^": return JsValues.num((int) x ^ (int) y);
 		default: throw new RuntimeException("Unexpected operator: " + op);
 		}
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Expression generateAssignment(Javascript_Variable variable, Javascript_Expression subscript,
+			AssignmentEnum oper, Javascript_Expression expression, AbstractToken source)
+	{
+		Javascript_AssignmentExpression asgExpr = new Javascript_AssignmentExpression();
+		String punct;
+		switch (oper)
+		{
+		case EQUALS:
+			punct = "=";
+			break;
+		case PLUS_EQUALS:
+			punct = "+=";
+			break;
+		case MINUS_EQUALS:
+			punct = "-=";
+			break;
+		case TIMES_EQUALS:
+			punct = "*=";
+			break;
+		default:
+			throw new RuntimeException("Unexpected assignment operator: " + oper);
+		}
+
+		asgExpr.var = Javascript_VariableExpression.generateVariableExpression(variable, SubscriptEnum.FIRST_IS_ZERO,
+				subscript, source);
+		asgExpr.operator.setValue(punct);
+		asgExpr.expr = expression;
+		asgExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(asgExpr);
 	}
 }

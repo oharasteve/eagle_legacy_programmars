@@ -43,4 +43,15 @@ public class TS_TypeAnnotation extends TokenSequence
 		public @S(10) Javascript_Keyword IS = new Javascript_Keyword("is");
 		public @S(20) TS_Type type;
 	}
+
+	// Added on the shane branch, Dec 2026: ': T' as the TypeScript_Generator writes it
+	public static TS_TypeAnnotation generateAnnotation(TS_Type type)
+	{
+		if (type == null) return null;
+		TS_TypeAnnotation annotation = new TS_TypeAnnotation();
+		annotation.colon = new PunctuationColon();
+		annotation.body = new TS_AnnotationBody();
+		annotation.body.setWhich(type);
+		return annotation;
+	}
 }
