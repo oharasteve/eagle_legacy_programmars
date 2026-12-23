@@ -60,5 +60,11 @@ public class Rust_Variable extends TokenSequence
 	private static final java.util.Set<String> RESERVED = new java.util.HashSet<String>(java.util.Arrays.asList(
 			"Self", "abstract", "as", "async", "await", "become", "box", "const", "crate", "do", "dyn", "enum", "extern", "final", "fn", "impl",
 			"in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref", "self", "static", "struct",
-			"trait", "try", "type", "typeof", "unsafe", "unsized", "use", "virtual", "where", "yield"));
+			"trait", "try", "type", "typeof", "unsafe", "unsized", "use", "virtual", "where", "yield",
+			// What the generated code calls its own functions and variables
+			"split_of", "words_of", "attempt", "problem", "first_turn", "object", "run_main"));
+	static
+	{
+		RESERVED.addAll(java.util.Arrays.asList(com.eagle.programmar.Rust.Terminals.Rust_Support.NAMES));
+	}
 }

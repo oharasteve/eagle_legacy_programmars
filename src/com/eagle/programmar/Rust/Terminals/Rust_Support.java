@@ -10,6 +10,17 @@ public final class Rust_Support
 {
 	private Rust_Support() { }
 
+	/** What the parts are called: a name in a program must be another */
+	public static final String[] NAMES = {
+			"text_length", "text_part", "text_upper", "text_lower", "text_contains", "text_starts", "text_ends", "text_char_at",
+			"text_chars", "text_repeat", "text_pad_start", "text_pad_end", "text_replace_first", "text_replace_all", "text_index_of", "text_last_index_of",
+			"text_trim", "text_trim_start", "text_trim_end", "text_reversed", "text_char_code", "text_from_char_code", "text_is_digits", "text_is_letters",
+			"text_is_space", "text_is_upper", "text_is_lower", "text_compare", "text_to_integer", "text_to_double", "double_text_python", "double_text_java",
+			"double_text_javascript", "double_text_csharp", "fixed_half_even", "fixed_half_up", "fixed_half_up_decimal", "group_thousands", "round_half_up", "integer_abs",
+			"integer_pow", "floor_divide", "floor_remainder", "wrap_add", "wrap_subtract", "wrap_multiply", "long_to_integer", "java_entries",
+			"java_keys", "java_values", "global", "set_global", "is_same", "decimal_add", "decimal_subtract", "decimal_multiply",
+			"decimal_divide", "decimal_remainder", "decimal_compare", "decimal_round", "decimal_fixed", "decimal_from_double", "decimal_to_double", "clock_seconds" };
+
 	public static SupportLibrary newLibrary()
 	{
 		SupportLibrary library = new SupportLibrary();
