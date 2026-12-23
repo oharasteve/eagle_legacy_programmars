@@ -23,8 +23,11 @@ import com.eagle.tokens.interfaces.AbstractVariable;
 public interface ObjectGenerator<Stmt extends AbstractStatement, Expr extends AbstractExpression,
 		Var extends AbstractVariable, Type extends AbstractType>
 {
-	/** The order a dictionary is walked in. */
-	enum MapOrder { INSERTION, SORTED }
+	/**
+	 * The order a dictionary is walked in. JAVA_HASH is what Java's HashMap and HashSet do, for keys
+	 * that are strings, integers or booleans; the dictionary itself is an ordinary one.
+	 */
+	enum MapOrder { INSERTION, SORTED, JAVA_HASH }
 
 	/** The type a shape describes. Stops by name if any part of it is unknown or mixed. */
 	default Type newShapeType(Shape shape, AbstractToken source) { throw noWord("the type " + shape); }
@@ -158,6 +161,101 @@ public interface ObjectGenerator<Stmt extends AbstractStatement, Expr extends Ab
 
 	/** The message of the exception a catch gave this name to */
 	default Expr newExceptionMessage(String name, AbstractToken source) { throw noWord("the message of an exception"); }
+
+	// ---- The second set (2026-12-23), from what four source languages asked for ----
+
+	/** Text, numbers, conversions, and the rest of lists and dictionaries: see Operation */
+	default Expr newOperation(Operation operation, ArrayList<Expr> args, AbstractToken source) { throw noWord("the operation " + operation); }
+
+	/** Before anything is added: every Integer of this program needs 64 bits (Python, JavaScript). */
+	default void setWideIntegers() { throw noWord("integers of 64 bits"); }
+
+	/** The next turn of the loop. Also allowed, like break, in the body of a try inside the loop. */
+	default Stmt newContinueStatement(AbstractToken source) { throw noWord("continue"); }
+
+	/**
+	 * Statements and then a value, where an expression stands. The statements can declare names,
+	 * loop and throw, but not return, break or continue out of the block.
+	 */
+	default Expr newBlockExpression(ArrayList<Stmt> stmts, Expr value, AbstractToken source) { throw noWord("statements inside an expression"); }
+
+	/** What can never happen, or a method with no body: stops the program with the message. Not an exception. */
+	default Stmt newUnreachable(String message, AbstractToken source) { throw noWord("a stop"); }
+
+	// A value that may be missing (None, null, undefined). Its shape is Nullable(S), and it is a
+	// different type from S: newNullable goes in, newNotNull comes out, and the source puts each
+	// where it is needed.
+
+	/** No value, where a Nullable(inner) is wanted */
+	default Expr newNull(Type inner, AbstractToken source) { throw noWord("null"); }
+
+	/** An S where a Nullable(S) is wanted. Not for what is Nullable(S) already. */
+	default Expr newNullable(Expr value, AbstractToken source) { throw noWord("a value that may be null"); }
+
+	default Expr newIsNull(Expr nullable, AbstractToken source) { throw noWord("a test for null"); }
+
+	/** The S in a Nullable(S) known not to be null; the program stops if it is */
+	default Expr newNotNull(Expr nullable, AbstractToken source) { throw noWord("a value that is not null"); }
+
+	/** The S in a Nullable(S), or the other S. Both are worked out. */
+	default Expr newNullOrElse(Expr nullable, Expr otherwise, AbstractToken source) { throw noWord("a value or a default"); }
+
+	/** The value of a key, a Nullable of the map's value type: null when the key is not there */
+	default Expr newMapFind(Expr map, Expr key, AbstractToken source) { throw noWord("looking up a dictionary"); }
+
+	// Variables of the whole program, of any shape: static fields too. Declared anywhere, set by an
+	// ordinary statement where the source gives it its first value. Names are unique in the program.
+
+	default void addGlobal(String name, Type type, AbstractToken source) { throw noWord("a global variable"); }
+
+	default Expr newGlobalGet(String name, AbstractToken source) { throw noWord("a global variable"); }
+
+	default Stmt newGlobalSet(String name, Expr value, AbstractToken source) { throw noWord("setting a global variable"); }
+
+	// Sorting in place, stable. What is worked out for an element cannot throw.
+
+	/** By a value of each element: a number, a string or a tuple of them. The element is called name in key. */
+	default Stmt newListSortByKey(Expr list, String name, Type element, Expr key, boolean descending, AbstractToken source) { throw noWord("sorting a list by a key"); }
+
+	/** By a number, Integer or Double, below zero when the first goes first. The elements are called first and second in order. */
+	default Stmt newListSortByOrder(Expr list, String first, String second, Type element, Expr order, AbstractToken source) { throw noWord("sorting a list by a comparison"); }
+
+	// Tuples. Shape: Tuple(S1,S2,...). Values, never changed; ModernGenerator has newTupleExpression.
+
+	/** An element of a tuple, counted from zero */
+	default Expr newTupleGet(Expr tuple, int index, AbstractToken source) { throw noWord("an element of a tuple"); }
+
+	/** newForEachInList over a list of tuples, each taken apart into these names */
+	default Stmt newForEachTuple(ArrayList<String> names, Expr list, ArrayList<Stmt> body, AbstractToken source) { throw noWord("a loop over a list of tuples"); }
+
+	// Classes
+
+	/** Whether the object is of this class or one that extends it */
+	default Expr newIsInstance(Expr object, String className, AbstractToken source) { throw noWord("a test for a class"); }
+
+	/** The object, known to be of this class, as one */
+	default Expr newDowncast(Expr object, String className, AbstractToken source) { throw noWord("a cast to a class"); }
+
+	/** The name of the object's own class */
+	default Expr newClassName(Expr object, AbstractToken source) { throw noWord("the name of a class"); }
+
+	/** Whether two names are for the same object, list or dictionary */
+	default Expr newIsSame(Expr left, Expr right, AbstractToken source) { throw noWord("a test for the same object"); }
+
+	// Exceptions. A catch takes the kinds it lists and no others, so the source lists the kinds
+	// that extend the one it catches too. name is the one the catch gave.
+
+	/** The source's own name for what was caught, a String */
+	default Expr newExceptionKind(String name, AbstractToken source) { throw noWord("the kind of an exception"); }
+
+	/** What was caught, thrown again */
+	default Stmt newRethrow(String name, AbstractToken source) { throw noWord("throwing an exception again"); }
+
+	/** newThrow with an object of a class of the program: an exception class with fields or methods */
+	default Stmt newThrowObject(String kind, Expr message, Expr object, AbstractToken source) { throw noWord("throwing an object"); }
+
+	/** The object newThrowObject was given */
+	default Expr newExceptionObject(String name, String className, AbstractToken source) { throw noWord("the object of an exception"); }
 
 	/** The generator as an ObjectGenerator, or a stop that names the construct and the target. */
 	@SuppressWarnings("unchecked")
