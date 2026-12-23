@@ -150,7 +150,8 @@ public interface ObjectGenerator<Stmt extends AbstractStatement, Expr extends Ab
 
 	/**
 	 * Before anything is added: the functions, methods (Class.method) and constructors (Class) that
-	 * can end in an exception. Worked out by ThrowAnalysis for every source language.
+	 * can end in an exception. Worked out by ThrowAnalysis for every source language. A class that only
+	 * inherits a constructor that can throw is named too, because it may be used before it is added.
 	 */
 	default void setThrowing(java.util.Set<String> names) { if (!names.isEmpty()) throw noWord("exceptions"); }
 

@@ -1535,14 +1535,26 @@ public class Rust_Generator
 	@Override
 	public void doneClass()
 	{
+		Boolean early = _usedEarly.get(_currentClass.name);
+		if (early != null && early != constructorThrows(_currentClass))
+			throw new RuntimeException("setThrowing must name " + _currentClass.name + ", whose constructor can throw and which is used before it is added");
 		_currentClass = null;
 	}
 
 	@Override
 	public Rust_Expression newObject(String className, ArrayList<Rust_Expression> args, AbstractToken source)
 	{
-		return tried(constructorThrows(_classes.get(className)), call("new_" + className.toLowerCase(), source, own(args).toArray(new Rust_Expression[0])));
+		boolean canThrow = constructorThrows(_classes.get(className));
+		if (!_classes.containsKey(className))
+		{
+			// Two classes can make each other, so one is used before it is added
+			canThrow = _throwing.contains(className);
+			_usedEarly.put(className, canThrow);
+		}
+		return tried(canThrow, call("new_" + className.toLowerCase(), source, own(args).toArray(new Rust_Expression[0])));
 	}
+
+	private final java.util.HashMap<String, Boolean> _usedEarly = new java.util.HashMap<String, Boolean>();
 
 	private boolean constructorThrows(ClassDecl cls)
 	{
