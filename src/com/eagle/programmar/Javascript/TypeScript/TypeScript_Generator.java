@@ -4,7 +4,10 @@
 
 package com.eagle.programmar.Javascript.TypeScript;
 
+import com.eagle.programmar.Javascript.Statements.Javascript_ForEachStatement;
+import com.eagle.programmar.Javascript.Expressions.Javascript_AsExpression;
 import java.util.ArrayList;
+import java.util.HashSet;
 
 import com.eagle.core.AbstractLanguage;
 import com.eagle.generate.AdditiveEnum;
@@ -92,6 +95,8 @@ public class TypeScript_Generator
 	private ArrayList<Javascript_Statement> _mainLogic = new ArrayList<Javascript_Statement>();
 
 	private boolean _haveMain = false;
+	private boolean _mainTakesArgs = false;
+	private Javascript_Function _mainFunction = null;
 	private boolean _callMain = false;
 
 	public TypeScript_Generator(ParserManager parser, String className)
@@ -167,8 +172,15 @@ public class TypeScript_Generator
 
 		if (_callMain && _haveMain)
 		{
-			Javascript_Expression callMain = newMethodInvocation(newVariable(mainName()),
-					new ArrayList<Javascript_Expression>(), null, null);
+			ArrayList<Javascript_Expression> mainArgs = new ArrayList<Javascript_Expression>();
+			if (_mainTakesArgs)
+			{
+				// main(args): what follows 'node program.ts' on the command line
+				ArrayList<Javascript_Expression> two = new ArrayList<Javascript_Expression>();
+				two.add(newNumberExpression("2", null));
+				mainArgs.add(newMethodInvocation(newVariable("process.argv.slice"), two, null, null));
+			}
+			Javascript_Expression callMain = newMethodInvocation(newVariable(mainName()), mainArgs, null, null);
 			_program.elements.addToken(Javascript_Program.generateTopElement(newExpressionStatement(callMain, null)));
 		}
 		return _program;
@@ -207,6 +219,20 @@ public class TypeScript_Generator
 	private Javascript_Function _currentFunction = null;
 	private Javascript_Function _previousFunction = null;
 
+	// The names declared so far, outside any function and in the current one: a for loop over any
+	// other name declares it, or two functions would share one counter
+	private HashSet<String> _globalNames = new HashSet<String>();
+	private HashSet<String> _localNames = new HashSet<String>();
+
+	private TypeEnum loopType(Javascript_Expression init, TypeEnum type)
+	{
+		if (type != null || !(init.getWhich() instanceof Javascript_AssignmentExpression)) return type;
+		Javascript_Expression target = ((Javascript_AssignmentExpression) init.getWhich()).var;
+		if (!(target.getWhich() instanceof Javascript_VariableExpression)) return type;
+		String name = Javascript_Variable.dottedName(((Javascript_VariableExpression) target.getWhich()).variable);
+		return _localNames.contains(name) || _globalNames.contains(name) ? null : TypeEnum.INTEGER;
+	}
+
 	@Override
 	public void addMethod(TS_Type returnType, String name, AbstractToken source)
 	{
@@ -224,6 +250,8 @@ public class TypeScript_Generator
 		_currentFunction.newTypeScriptFunction(returnType, name);
 		_currentFunction.setTransformationSource(source);
 		_allFunctions.add(_currentFunction);
+		if (name.equals(mainName())) _mainFunction = _currentFunction;
+		_localNames.clear();
 	}
 
 	@Override
@@ -234,6 +262,8 @@ public class TypeScript_Generator
 			noTypeInProfile("the parameter", name);
 		}
 		_currentFunction.addFunctionParameter(type, name);
+		if (_currentFunction == _mainFunction) _mainTakesArgs = true;
+		_localNames.add(name);
 	}
 
 	@Override
@@ -312,6 +342,7 @@ public class TypeScript_Generator
 		{
 			noTypeInProfile("the variable", name);
 		}
+		(_currentFunction != null ? _localNames : _globalNames).add(name);
 		return wrapStatement(Javascript_Data.newDataDeclaration(isStatic, name, size, type, initial, source));
 	}
 
@@ -383,7 +414,7 @@ public class TypeScript_Generator
 			TypeEnum type, Javascript_Expression term, Javascript_Expression incr,
 			Javascript_Statement action, AbstractToken source)
 	{
-		return Javascript_ForStatement.generateForLoopOne(init, type, term,
+		return Javascript_ForStatement.generateForLoopOne(init, loopType(init, type), term,
 				incr, action, source);
 	}
 
@@ -392,7 +423,7 @@ public class TypeScript_Generator
 			Javascript_Expression term, Javascript_Expression incr,
 			ArrayList<Javascript_Statement> actions, AbstractToken source)
 	{
-		return Javascript_ForStatement.generateForLoopMany(init, type, term, incr, actions, source);
+		return Javascript_ForStatement.generateForLoopMany(init, loopType(init, type), term, incr, actions, source);
 	}
 
 	@Override
@@ -911,12 +942,181 @@ public class TypeScript_Generator
 	@Override
 	public Javascript_Statement newFunctionValueDeclaration(String name, Javascript_Expression initial, AbstractToken source)
 	{
-		throw new RuntimeException("The TypeScript_Generator has no word for a function value yet");
+		return newInferredDeclaration(name, initial, source);
 	}
 
 	@Override
 	public TS_Type newFunctionType(ArrayList<TS_Type> params, TS_Type returns, AbstractToken source)
 	{
-		throw new RuntimeException("The TypeScript_Generator has no word for a function type yet");
+		return TS_Type.newFunctionType(params, returns);
+	}
+
+	// A named function and a closure have the same type here
+	@Override
+	public TS_Type newFunctionPointerType(ArrayList<TS_Type> params, TS_Type returns, AbstractToken source)
+	{
+		return TS_Type.newFunctionType(params, returns);
+	}
+
+	@Override
+	public Javascript_Expression newFunctionReference(String name, ArrayList<TS_Type> params, TS_Type returns,
+			AbstractToken source)
+	{
+		return newVariableExpression(name, SubscriptEnum.FIRST_IS_ZERO, null, source);
+	}
+
+	// funcs[k](x): the call goes where a function's name would
+	@Override
+	public Javascript_Expression newFunctionValueCall(Javascript_Expression function, String methodName,
+			ArrayList<Javascript_Expression> args, AbstractToken source)
+	{
+		if (!(function.getWhich() instanceof Javascript_VariableExpression))
+		{
+			throw new RuntimeException("The TypeScript_Generator has no word for a call through " + function + " yet");
+		}
+		Javascript_Variable var = ((Javascript_VariableExpression) function.getWhich()).variable;
+		return Javascript_FunctionCall.generateInvocation(var, args, null, source);
+	}
+
+	@Override
+	public Javascript_Statement newInferredDeclaration(String name, Javascript_Expression initial, AbstractToken source)
+	{
+		return newDataDeclaration(StaticEnum.NONE, name, null, null, initial, source);
+	}
+
+	@Override
+	public Javascript_Statement newForEachStatement(ArrayList<String> names, Javascript_Expression collection,
+			ArrayList<Javascript_Statement> actions, AbstractToken source)
+	{
+		return Javascript_ForEachStatement.generateForOf(names, collection, actions, source);
+	}
+
+	// Every array is held by reference here, and can be walked again
+	@Override
+	public Javascript_Statement newForEachElementStatement(ArrayList<String> names, Javascript_Expression collection,
+			ArrayList<Javascript_Statement> actions, AbstractToken source)
+	{
+		return Javascript_ForEachStatement.generateForOf(names, collection, actions, source);
+	}
+
+	@Override
+	public TS_Type newTupleType(ArrayList<TS_Type> elements, AbstractToken source)
+	{
+		return TS_Type.newTupleType(elements);
+	}
+
+	@Override
+	public Javascript_Expression newTupleExpression(ArrayList<Javascript_Expression> elements, AbstractToken source)
+	{
+		return Javascript_SimpleArray.generateArray(new ArrayList<AbstractExpression>(elements), source);
+	}
+
+	// [[a, b], [c, d]] as const: without the 'as const' each row is an array of one mixed type, not a tuple
+	@Override
+	public Javascript_Expression newTupleArray(ArrayList<ArrayList<Javascript_Expression>> rows, AbstractToken source)
+	{
+		ArrayList<AbstractExpression> tuples = new ArrayList<AbstractExpression>();
+		for (ArrayList<Javascript_Expression> row : rows)
+		{
+			tuples.add(newTupleExpression(row, source));
+		}
+		Javascript_Expression array = Javascript_SimpleArray.generateArray(tuples, source);
+		return Javascript_AsExpression.generateAs(array, TS_Type.newPrimitiveType("const"), source);
+	}
+
+	@Override
+	public TS_Type newArrayType(TS_Type elementType, AbstractToken source)
+	{
+		return TS_Type.newArrayType(elementType);
+	}
+
+	@Override
+	public Javascript_Expression newArrayLength(Javascript_Expression expr, AbstractToken source)
+	{
+		return newLengthFunction(expr, source);
+	}
+
+	@Override
+	public Javascript_Expression newArrayElement(String name, Javascript_Expression index, AbstractToken source)
+	{
+		return newVariableExpression(name, SubscriptEnum.FIRST_IS_ZERO, index, source);
+	}
+
+	@Override
+	public Javascript_Expression newStripFunction(Javascript_Expression expr, boolean leading, boolean trailing,
+			AbstractToken source)
+	{
+		String which = leading ? (trailing ? "trim" : "trimStart") : "trimEnd";
+		return Javascript_Subfield.generateMethodCall(expr, which, new ArrayList<Javascript_Expression>(), source);
+	}
+
+	@Override
+	public Javascript_Expression newTrimEndFunction(Javascript_Expression expr, AbstractToken source)
+	{
+		return newStripFunction(expr, false, true, source);
+	}
+
+	// text.replace(new RegExp("[ .]+$"), ""): trimEnd takes no characters in TypeScript
+	@Override
+	public Javascript_Expression newTrimSideFunction(Javascript_Expression expr, boolean atStart, String chars,
+			AbstractToken source)
+	{
+		if (chars == null) return newStripFunction(expr, atStart, !atStart, source);
+		StringBuilder set = new StringBuilder("[");
+		for (char ch : chars.toCharArray())
+		{
+			if (ch < ' ' || ch == '"')
+			{
+				throw new RuntimeException("The TypeScript_Generator has no word for trimming the character " + (int) ch + " yet");
+			}
+			// Twice: once for the string literal, once for the pattern
+			if (ch == '\\' || ch == ']' || ch == '^' || ch == '-') set.append("\\\\");
+			set.append(ch == '\\' ? "\\\\" : String.valueOf(ch));
+		}
+		set.append("]+");
+		String pattern = atStart ? "^" + set : set + "$";
+		ArrayList<Javascript_Expression> patternArgs = new ArrayList<Javascript_Expression>();
+		patternArgs.add(newLiteralExpression(pattern, source));
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(newClassCreation(TS_Type.newIdentifierType("RegExp"), patternArgs, source));
+		args.add(newLiteralExpression("", source));
+		return Javascript_Subfield.generateMethodCall(expr, "replace", args, source);
+	}
+
+	@Override
+	public Javascript_Expression newIsIntegerFunction(Javascript_Expression expr, AbstractToken source)
+	{
+		ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
+		args.add(expr);
+		return Javascript_FunctionCall.generateInvocation(newVariable("Number.isInteger"), args, null, source);
+	}
+
+	// Strings compare by char code with < and >, as C#'s ordinal comparison does
+	@Override
+	public Javascript_Expression newCompareOrdinal(Javascript_Expression strA, Javascript_Expression indexA,
+			Javascript_Expression strB, Javascript_Expression indexB, Javascript_Expression length, AbstractToken source)
+	{
+		Oper2Types strings = new Oper2Types(TypeEnum.STRING, TypeEnum.STRING);
+		Javascript_Expression partA = piece(strA, indexA, length, source);
+		Javascript_Expression partB = piece(strB, indexB, length, source);
+		Javascript_Expression greater = newConditionalExpression(
+				newRelationalExpression(strings, partA, RelationalEnum.GREATER_THAN, partB, source),
+				newNumberExpression("1", source), newNumberExpression("0", source), source);
+		return newParenthesizedExpression(newConditionalExpression(
+				newRelationalExpression(strings, partA, RelationalEnum.LESS_THAN, partB, source),
+				newNumberExpression("-1", source), newParenthesizedExpression(greater, source), source), source);
+	}
+
+	// text.substr has the right shape but is deprecated: text.slice(from).slice(0, length)
+	private Javascript_Expression piece(Javascript_Expression text, Javascript_Expression from,
+			Javascript_Expression length, AbstractToken source)
+	{
+		ArrayList<Javascript_Expression> start = new ArrayList<Javascript_Expression>();
+		start.add(from);
+		ArrayList<Javascript_Expression> range = new ArrayList<Javascript_Expression>();
+		range.add(newNumberExpression("0", source));
+		range.add(length);
+		return Javascript_Subfield.generateMethodCall(
+				Javascript_Subfield.generateMethodCall(text, "slice", start, source), "slice", range, source);
 	}
 }

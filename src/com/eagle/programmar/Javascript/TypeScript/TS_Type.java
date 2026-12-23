@@ -4,6 +4,7 @@
 
 package com.eagle.programmar.Javascript.TypeScript;
 
+import java.util.ArrayList;
 import com.eagle.programmar.Javascript.Terminals.Javascript_Punctuation;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
@@ -136,6 +137,47 @@ public class TS_Type extends TokenSequence implements AbstractType
 		reference.arguments.arguments.addSecondaryElement(new PunctuationComma());
 		reference.arguments.arguments.addPrimaryElement(transformType(type, null, null));
 		return newType;
+	}
+
+	// T[]: any element type; a function type needs parentheses, (() => T)[]
+	public static TS_Type newArrayType(TS_Type element)
+	{
+		TS_Type newType = element;
+		if (element.first.first.primary.getWhich() instanceof TS_FunctionType)
+		{
+			TS_PrimaryType primary = new TS_PrimaryType();
+			primary.setWhich(TS_ParenType.generateParentheses(element));
+			newType = newType(primary);
+		}
+		TS_PostfixType postfix = newType.first.first;
+		if (postfix.suffixes == null)
+		{
+			postfix.suffixes = new TokenList<TS_TypeSuffix>();
+		}
+		postfix.suffixes.setPresent(true);
+		TS_ArraySuffix array = new TS_ArraySuffix();
+		array.leftBracket = new PunctuationLeftBracket();
+		array.rightBracket = new PunctuationRightBracket();
+		TS_TypeSuffix suffix = new TS_TypeSuffix();
+		suffix.setWhich(array);
+		postfix.suffixes.addToken(suffix);
+		return newType;
+	}
+
+	// [T1, T2]
+	public static TS_Type newTupleType(ArrayList<TS_Type> elements)
+	{
+		TS_PrimaryType primary = new TS_PrimaryType();
+		primary.setWhich(TS_TupleType.generateTuple(elements));
+		return newType(primary);
+	}
+
+	// (a: T1, b: T2) => R; the names say nothing, but TypeScript wants them
+	public static TS_Type newFunctionType(ArrayList<TS_Type> params, TS_Type returns)
+	{
+		TS_PrimaryType primary = new TS_PrimaryType();
+		primary.setWhich(TS_FunctionType.generateFunctionType(params, returns != null ? returns : newPrimitiveType("void")));
+		return newType(primary);
 	}
 
 	// Is this the type of an array (it ends in [])?

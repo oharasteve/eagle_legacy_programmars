@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Javascript.TypeScript;
 
+import java.util.ArrayList;
 import com.eagle.programmar.Javascript.Javascript_Variable;
 import com.eagle.programmar.Javascript.Symbols.Javascript_Class_Reference;
 import com.eagle.programmar.Javascript.Symbols.Javascript_Field_Definition;
@@ -26,9 +27,9 @@ import com.eagle.tokens.punctuation.PunctuationRightParen;
 public class TS_TupleType extends TokenSequence
 {
 	public @S(10) PunctuationLeftBracket leftBracket;
-	public @S(20) @OPT SeparatedList<TS_TupleElement, PunctuationComma> elements;
+	public @S(20) @OPT @NOSPACE SeparatedList<TS_TupleElement, PunctuationComma> elements;
 	public @S(30) @OPT PunctuationComma trailingComma;
-	public @S(40) PunctuationRightBracket rightBracket;
+	public @S(40) @NOSPACE PunctuationRightBracket rightBracket;
 
 	public static class TS_TupleElement extends TokenSequence
 	{
@@ -43,5 +44,23 @@ public class TS_TupleType extends TokenSequence
 		public @S(10) Javascript_Field_Definition name;
 		public @S(20) @OPT Javascript_Punctuation optional = new Javascript_Punctuation("?");
 		public @S(30) com.eagle.tokens.punctuation.PunctuationColon colon;
+	}
+
+	// Added on the shane branch, Dec 2026, for the TypeScript_Generator
+	public static TS_TupleType generateTuple(ArrayList<TS_Type> types)
+	{
+		TS_TupleType tuple = new TS_TupleType();
+		tuple.leftBracket = new PunctuationLeftBracket();
+		tuple.elements = new SeparatedList<TS_TupleElement, PunctuationComma>();
+		tuple.elements.setPresent(!types.isEmpty());
+		for (int i = 0; i < types.size(); i++)
+		{
+			if (i > 0) tuple.elements.addSecondaryElement(new PunctuationComma());
+			TS_TupleElement element = new TS_TupleElement();
+			element.type = types.get(i);
+			tuple.elements.addPrimaryElement(element);
+		}
+		tuple.rightBracket = new PunctuationRightBracket();
+		return tuple;
 	}
 }

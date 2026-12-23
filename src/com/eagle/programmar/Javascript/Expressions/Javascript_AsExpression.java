@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Javascript.Expressions;
 
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 import com.eagle.programmar.Javascript.Javascript_Expression;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
@@ -24,5 +25,16 @@ public class Javascript_AsExpression extends PrecedenceOperator implements Eagle
 	public void interpret(EagleInterpreter interpreter)
 	{
 		interpreter.pushEagleValue(JsRuntime.of(interpreter).eval(left));
+	}
+
+	// Added on the shane branch, Dec 2026: 'x as T', for the TypeScript_Generator
+	public static Javascript_Expression generateAs(Javascript_Expression expr, TS_Type type, AbstractToken source)
+	{
+		Javascript_AsExpression as = new Javascript_AsExpression();
+		as.left = expr;
+		as.AS.setValue("as");
+		as.type = type;
+		as.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(as);
 	}
 }

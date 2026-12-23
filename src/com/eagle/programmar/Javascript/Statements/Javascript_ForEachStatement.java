@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.Javascript.Statements;
 
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.programmar.Javascript.Javascript_Statement;
 import java.util.ArrayList;
 
 import com.eagle.generate.EagleGenerator;
@@ -44,8 +46,8 @@ public class Javascript_ForEachStatement extends TokenSequence implements EagleR
 {
 	public @S(10) @DOC("js_loop_for.asp") Javascript_Keyword FOR = new Javascript_Keyword("for");
 	public @S(20) PunctuationLeftParen leftParen;
-	public @S(30) Javascript_ForCollectionStatement forCollection;
-	public @S(40) PunctuationRightParen rightParen;
+	public @S(30) @NOSPACE Javascript_ForCollectionStatement forCollection;
+	public @S(40) @NOSPACE PunctuationRightParen rightParen;
 	public @S(50) @OPT TokenList<Javascript_Comment> comments;
 	public @S(60) Javascript_Element action;
 
@@ -62,8 +64,8 @@ public class Javascript_ForEachStatement extends TokenSequence implements EagleR
 		public static class Javascript_ForVariables extends TokenSequence
 		{
 			public @S(10) PunctuationLeftBracket leftBracket;
-			public @S(20) SeparatedList<Javascript_Variable_Definition, PunctuationComma> vars;
-			public @S(30) PunctuationRightBracket rightBracket;
+			public @S(20) @NOSPACE SeparatedList<Javascript_Variable_Definition, PunctuationComma> vars;
+			public @S(30) @NOSPACE PunctuationRightBracket rightBracket;
 		}
 
 		public static class Javascript_InOrColon extends TokenChooser
@@ -155,5 +157,47 @@ public class Javascript_ForEachStatement extends TokenSequence implements EagleR
 			if (result == Eagle_Statement_Result.RETURN) return result;
 		}
 		return Eagle_Statement_Result.NORMAL;
+	}
+
+	// Added on the shane branch, Dec 2026: for (const x of items) and for (const [a, b] of items),
+	// for the TypeScript_Generator
+	public static Javascript_Statement generateForOf(ArrayList<String> names, Javascript_Expression items,
+			ArrayList<Javascript_Statement> actions, AbstractToken source)
+	{
+		Javascript_ForCollectionStatement spec = new Javascript_ForCollectionStatement();
+		spec.varType = new Javascript_Type();
+		spec.varType.setWhich(new Javascript_KeywordChoice("const"));
+		spec.varType.setPresent(true);
+		if (names.size() == 1)
+		{
+			spec.forVar = Javascript_Variable.newVariable(names.get(0));
+			spec.forVar.setPresent(true);
+		}
+		else
+		{
+			spec.forVars = new Javascript_ForCollectionStatement.Javascript_ForVariables();
+			spec.forVars.setPresent(true);
+			spec.forVars.leftBracket = new PunctuationLeftBracket();
+			spec.forVars.vars = new SeparatedList<Javascript_Variable_Definition, PunctuationComma>();
+			for (int i = 0; i < names.size(); i++)
+			{
+				if (i > 0) spec.forVars.vars.addSecondaryElement(new PunctuationComma());
+				Javascript_Variable_Definition name = new Javascript_Variable_Definition();
+				name.setValue(names.get(i));
+				spec.forVars.vars.addPrimaryElement(name);
+			}
+			spec.forVars.rightBracket = new PunctuationRightBracket();
+		}
+		spec.inOrColon = new Javascript_ForCollectionStatement.Javascript_InOrColon();
+		spec.inOrColon.setWhich(new Javascript_KeywordChoice("of"));
+		spec.collection = items;
+
+		Javascript_ForEachStatement loop = new Javascript_ForEachStatement();
+		loop.leftParen = new PunctuationLeftParen();
+		loop.forCollection = spec;
+		loop.rightParen = new PunctuationRightParen();
+		loop.action = Javascript_Element.generateElement(Javascript_StatementBlock.generateBlock(actions, source));
+		loop.setTransformationSource(source);
+		return TypeScript_Generator.wrapStatement(loop);
 	}
 }

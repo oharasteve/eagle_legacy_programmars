@@ -66,6 +66,18 @@ public class Javascript_AdditiveExpression extends PrecedenceOperator
 	}
 
 	// Added on the shane branch, Dec 2026: + and -, for the TypeScript_Generator
+	// Does this operator bind less tightly than + does?
+	private static boolean isLooser(Javascript_Expression expr)
+	{
+		AbstractToken which = expr.getWhich();
+		return which instanceof Javascript_TrueFalseExpression || which instanceof Javascript_AssignmentExpression
+				|| which instanceof Javascript_RelationalExpression || which instanceof Javascript_EqualityExpression
+				|| which instanceof Javascript_LogicalAndExpression || which instanceof Javascript_LogicalOrExpression
+				|| which instanceof Javascript_BitwiseAndExpression || which instanceof Javascript_BitwiseOrExpression
+				|| which instanceof Javascript_LogicalXorExpression || which instanceof Javascript_ShiftExpression
+				|| which instanceof Javascript_NullishExpression;
+	}
+
 	public static Javascript_Expression generateAdditive(Oper2Types types, Javascript_Expression leftExpr,
 			AdditiveEnum oper, Javascript_Expression rightExpr, AbstractToken source)
 	{
@@ -88,8 +100,10 @@ public class Javascript_AdditiveExpression extends PrecedenceOperator
 		}
 
 		Javascript_AdditiveExpression addExpr = new Javascript_AdditiveExpression();
-		addExpr.left = leftExpr;
-		addExpr.right = rightExpr;
+		addExpr.left = isLooser(leftExpr) ? Javascript_Parenthesized_Expression.generateParentheses(leftExpr, source) : leftExpr;
+		// "at " + (n + 1): without them the number is joined to the text before the 1 is added
+		addExpr.right = isLooser(rightExpr) || whichRight instanceof Javascript_AdditiveExpression
+				? Javascript_Parenthesized_Expression.generateParentheses(rightExpr, source) : rightExpr;
 		switch (oper)
 		{
 		case PLUS:

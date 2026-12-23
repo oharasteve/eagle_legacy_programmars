@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Javascript.TypeScript;
 
+import java.util.ArrayList;
 import com.eagle.programmar.Javascript.Javascript_Variable;
 import com.eagle.programmar.Javascript.Symbols.Javascript_Class_Reference;
 import com.eagle.programmar.Javascript.Symbols.Javascript_Field_Definition;
@@ -27,8 +28,30 @@ public class TS_FunctionType extends TokenSequence
 {
 	public @S(5) @OPT TS_Generics generics;
 	public @S(10) PunctuationLeftParen leftParen;
-	public @S(20) @OPT SeparatedList<TS_FunctionTypeParam, PunctuationComma> params;
-	public @S(30) PunctuationRightParen rightParen;
+	public @S(20) @OPT @NOSPACE SeparatedList<TS_FunctionTypeParam, PunctuationComma> params;
+	public @S(30) @NOSPACE PunctuationRightParen rightParen;
 	public @S(40) Javascript_Punctuation arrow = new Javascript_Punctuation("=>");
 	public @S(50) TS_Type result;
+
+	// Added on the shane branch, Dec 2026, for the TypeScript_Generator
+	public static TS_FunctionType generateFunctionType(ArrayList<TS_Type> types, TS_Type result)
+	{
+		TS_FunctionType fn = new TS_FunctionType();
+		fn.leftParen = new PunctuationLeftParen();
+		fn.params = new SeparatedList<TS_FunctionTypeParam, PunctuationComma>();
+		fn.params.setPresent(!types.isEmpty());
+		for (int i = 0; i < types.size(); i++)
+		{
+			if (i > 0) fn.params.addSecondaryElement(new PunctuationComma());
+			TS_FunctionTypeParam param = new TS_FunctionTypeParam();
+			param.name = new Javascript_Field_Definition();
+			param.name.setValue("arg" + (i + 1));
+			param.type = TS_TypeAnnotation.generateAnnotation(types.get(i));
+			param.type.setPresent(true);
+			fn.params.addPrimaryElement(param);
+		}
+		fn.rightParen = new PunctuationRightParen();
+		fn.result = result;
+		return fn;
+	}
 }

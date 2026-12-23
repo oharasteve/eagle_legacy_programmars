@@ -71,6 +71,7 @@ public class Javascript_Program extends AbstractLanguage
 			if (which1 instanceof Javascript_Statement && (isDirective((Javascript_Statement) which1)
 					|| (mainIsEntry && isCallTo((Javascript_Statement) which1, generator.mainName()))))
 			{
+				if (!isDirective((Javascript_Statement) which1)) generator.addCallToMain();
 				continue; // 'use strict', or the call of a main that is the target's own entry (Dec 2026)
 			}
 			if (which1 instanceof EagleTransformableFunction)
