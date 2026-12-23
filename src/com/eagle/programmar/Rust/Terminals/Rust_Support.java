@@ -454,6 +454,8 @@ public final class Rust_Support
 				.line("    let number = (whole as u64 as f64 + (whole >> 64) as f64 * 18446744073709551616.0) / format!(\"1e{}\", a.scale).parse::<f64>().unwrap_or(f64::NAN);")
 				.line("    if a.minus { -number } else { number }")
 				.line("}");
+		library.add("CLOCK_SECONDS")
+				.line("pub fn clock_seconds() -> f64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |t| t.as_secs_f64()) }");
 		return library;
 	}
 }

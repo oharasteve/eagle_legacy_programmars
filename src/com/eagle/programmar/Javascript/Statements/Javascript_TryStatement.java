@@ -101,7 +101,7 @@ public class Javascript_TryStatement extends TokenSequence implements AbstractSt
 			stmt.catchBlock.parameter.setPresent(true);
 			stmt.catchBlock.parameter.leftParen = new PunctuationLeftParen();
 			stmt.catchBlock.parameter.id = new Javascript_Variable_Definition();
-			stmt.catchBlock.parameter.id.setValue(name);
+			stmt.catchBlock.parameter.id.setValue(com.eagle.programmar.Javascript.Javascript_Variable.safeName(name));
 			stmt.catchBlock.parameter.rightParen = new PunctuationRightParen();
 			stmt.catchBlock.catchStatement = Javascript_Element.generateElement(handler);
 		}

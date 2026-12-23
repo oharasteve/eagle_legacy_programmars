@@ -10,6 +10,15 @@ public final class TS_Support
 {
 	private TS_Support() { }
 
+	/** What the parts are called: a name in a program must be another */
+	public static final String[] NAMES = {
+			"textPart", "textCharAt", "textReplaceFirst", "textFromCharCode", "textCompare", "textToInteger", "textToDouble", "doubleText",
+			"doubleTextPython", "doubleTextJava", "doubleTextCsharp", "roundText", "fixed", "fixedHalfEven", "fixedHalfUp", "fixedHalfUpDecimal",
+			"groupThousands", "roundHalfUp", "roundHalfEven", "floorRemainder", "whole", "listRepeat", "listSame", "listAddAll",
+			"compareKeys", "sortByKey", "javaHash", "javaEntries", "sortedEntries", "Thrown", "evaluate", "DecimalParts",
+			"parseDecimal", "decimalText", "fitsDecimal", "tenTo", "nearestDecimal", "fittedDecimal", "decimalAdd", "decimalSubtract",
+			"decimalMultiply", "decimalDivide", "decimalRemainder", "decimalCompare", "decimalRound", "decimalFixed", "decimalFromDouble", "decimalToDouble" };
+
 	public static SupportLibrary newLibrary()
 	{
 		SupportLibrary library = new SupportLibrary();

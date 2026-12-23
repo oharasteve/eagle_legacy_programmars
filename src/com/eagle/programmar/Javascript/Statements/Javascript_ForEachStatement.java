@@ -183,7 +183,7 @@ public class Javascript_ForEachStatement extends TokenSequence implements EagleR
 			{
 				if (i > 0) spec.forVars.vars.addSecondaryElement(new PunctuationComma());
 				Javascript_Variable_Definition name = new Javascript_Variable_Definition();
-				name.setValue(names.get(i));
+				name.setValue(Javascript_Variable.safeName(names.get(i)));
 				spec.forVars.vars.addPrimaryElement(name);
 			}
 			spec.forVars.rightBracket = new PunctuationRightBracket();

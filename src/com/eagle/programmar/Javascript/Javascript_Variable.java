@@ -139,6 +139,33 @@ public class Javascript_Variable extends TokenSequence implements EagleRunnable,
 	// Added on the shane branch, Dec 2026: a name, or a dotted name such as Math.trunc, for the TypeScript_Generator
 	public static Javascript_Variable newVariable(String name)
 	{
+		int dot = name.indexOf('.');
+		return newWrittenVariable(dot > 0 ? safeName(name.substring(0, dot)) + name.substring(dot) : safeName(name));
+	}
+
+	/**
+	 * The name a variable or a function has in the generated TypeScript: one that is a word of the language,
+	 * or the name of our support code, gets an underscore. No two names become one. Not for a property.
+	 */
+	public static String safeName(String name)
+	{
+		return NOT_NAMES.contains(name.replaceAll("_+$", "")) ? name + "_" : name;
+	}
+
+	// Without this, null, true and false, which the generator writes itself, and super
+	private static final java.util.Set<String> NOT_NAMES = new java.util.HashSet<String>(java.util.Arrays.asList(
+			"arguments", "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else",
+			"enum", "eval", "export", "extends", "finally", "for", "function", "if", "implements", "import", "in", "instanceof",
+			"interface", "let", "new", "package", "private", "protected", "public", "return", "static", "switch", "throw", "try",
+			"typeof", "var", "void", "while", "with", "yield"));
+	static
+	{
+		NOT_NAMES.addAll(java.util.Arrays.asList(com.eagle.programmar.Javascript.TypeScript.TS_Support.NAMES));
+	}
+
+	/** With just this name: a property, or something of ours */
+	public static Javascript_Variable newWrittenVariable(String name)
+	{
 		String[] parts = name.split("\\.");
 		Javascript_Variable var = new Javascript_Variable();
 		var.firstId = new Javascript_VariableIdentifier();

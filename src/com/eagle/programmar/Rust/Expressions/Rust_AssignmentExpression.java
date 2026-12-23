@@ -15,7 +15,6 @@ import com.eagle.programmar.Rust.Rust_Expression;
 import com.eagle.programmar.Rust.Rust_Generator;
 import com.eagle.programmar.Rust.Rust_Variable;
 import com.eagle.programmar.Rust.Functions.Rust_ToStringMethod;
-import com.eagle.programmar.Rust.Symbols.Rust_Identifier_Reference;
 import com.eagle.programmar.Rust.Terminals.Rust_Literal;
 import com.eagle.programmar.Rust.Terminals.Rust_PunctuationChoice;
 import com.eagle.tokens.AbstractToken;
@@ -119,9 +118,8 @@ public class Rust_AssignmentExpression extends PrecedenceOperator
 			throw new RuntimeException("Unexpected assignment operator: " + oper);
 		}
 
-		Rust_Identifier_Reference id = variable.var;
 		Rust_VariableExpression varExpr = new Rust_VariableExpression();
-		varExpr.variable = Rust_Variable.generateVariable(id.getValue());
+		varExpr.variable = variable; // It has its Rust name already
 		asgExpr.var = Rust_Generator.wrapExpression(varExpr);
 		asgExpr.operator.setValue(punct);
 		

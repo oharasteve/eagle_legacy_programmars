@@ -268,7 +268,7 @@ public class TypeScript_Generator
 
 		_previousFunction = _currentFunction;
 		_currentFunction = new Javascript_Function();
-		_currentFunction.newTypeScriptFunction(returnType, name);
+		_currentFunction.newTypeScriptFunction(returnType, _currentClass == null ? Javascript_Variable.safeName(name) : name);
 		_currentFunction.setTransformationSource(source);
 		if (_currentClass == null) _allFunctions.add(_currentFunction);
 		if (_currentClass == null && name.equals(mainName())) _mainFunction = _currentFunction;
@@ -1167,7 +1167,7 @@ public class TypeScript_Generator
 
 	private Javascript_Expression call(String function, AbstractToken source, Javascript_Expression... exprs)
 	{
-		return newMethodInvocation(newVariable(function), args(exprs), null, source);
+		return newMethodInvocation(Javascript_Variable.newWrittenVariable(function), args(exprs), null, source);
 	}
 
 	private static Javascript_Expression method(Javascript_Expression object, String method, AbstractToken source, Javascript_Expression... exprs)
@@ -1550,7 +1550,7 @@ public class TypeScript_Generator
 		{
 			function.append(function.length() == 0 ? word : Character.toUpperCase(word.charAt(0)) + word.substring(1));
 		}
-		return newMethodInvocation(newVariable(function.toString()), args, null, source);
+		return newMethodInvocation(Javascript_Variable.newWrittenVariable(function.toString()), args, null, source);
 	}
 
 	/** a op b, in parentheses */
@@ -1577,7 +1577,7 @@ public class TypeScript_Generator
 	public Javascript_Expression newOperation(Operation op, ArrayList<Javascript_Expression> args, AbstractToken source)
 	{
 		if (args.size() != op.arity) throw new RuntimeException(op + " takes " + op.arity + " arguments, not " + args.size());
-		Javascript_Expression a = args.get(0);
+		Javascript_Expression a = args.isEmpty() ? null : args.get(0);
 		Javascript_Expression b = args.size() > 1 ? args.get(1) : null;
 		Javascript_Expression c = args.size() > 2 ? args.get(2) : null;
 		switch (op)
@@ -1612,6 +1612,7 @@ public class TypeScript_Generator
 		case TRUNCATE: return call("Math.trunc", source, a);
 		case POW: case ATAN2: case HYPOT: case MIN: case MAX:
 			return call("Math." + op.name().toLowerCase(), source, a, b);
+		case CLOCK_SECONDS: return arithmetic(call("Date.now", source), MultiplicativeEnum.DIVIDE_NO_TRUNCATE, newNumberExpression("1000", source), source);
 		case INTEGER_POW: return call("Math.pow", source, a, b);
 		case INTEGER_ABS: return call("Math.abs", source, a);
 		case INTEGER_MIN: return call("Math.min", source, a, b);
@@ -1714,7 +1715,7 @@ public class TypeScript_Generator
 	@Override
 	public void addGlobal(String name, TS_Type type, AbstractToken source)
 	{
-		_globals.append("let " + name + "!: " + new com.eagle.io.EaglePrinter().writeToken(type).trim() + ";\n");
+		_globals.append("let " + Javascript_Variable.safeName(name) + "!: " + new com.eagle.io.EaglePrinter().writeToken(type).trim() + ";\n");
 	}
 
 	@Override

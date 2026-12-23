@@ -217,12 +217,14 @@ public class Rust_Generator
 		_currentReturnType = returnType == null ? "()" : text(returnType);
 		_currentThrows = _currentClass == null ? _throwing.contains(name) : throwsSomewhere(name);
 		if (_currentThrows) returnType = textType("Result<" + _currentReturnType + ", Thrown>");
-		_mainThrows |= _currentClass == null && _currentThrows && name.equals(mainName());
-		_currentFunction.newRustFunction(returnType, _currentClass == null && _currentThrows && name.equals(mainName()) ? "run_main" : name);
+		boolean main = _currentClass == null && name.equals(mainName());
+		_mainThrows |= main && _currentThrows;
+		_currentFunction.newRustFunction(returnType, main ? (_currentThrows ? "run_main" : name)
+				: _currentClass == null ? Rust_Variable.rustName(name) : Rust_Variable.rustMethodName(name));
 		_currentFunction.setTransformationSource(source);
 		if (_currentClass != null)
 		{
-			_currentClass.addMethod(name, _currentFunction, _currentReturnType, _currentThrows);
+			_currentClass.addMethod(Rust_Variable.rustMethodName(name), _currentFunction, _currentReturnType, _currentThrows);
 			return;
 		}
 
@@ -750,7 +752,7 @@ public class Rust_Generator
 	public Rust_Expression newMethodInvocation(Rust_Variable var,
 			ArrayList<Rust_Expression> args, ArrayList<TypeEnum> types, AbstractToken source)
 	{
-		return tried(_throwing.contains(var.var.getValue()), Rust_FunctionCall.generateInvocation(null, var, args, types, source));
+		return tried(_throwingCalls.contains(var.var.getValue()), Rust_FunctionCall.generateInvocation(null, var, args, types, source));
 	}
 
 	@Override
@@ -955,7 +957,7 @@ public class Rust_Generator
 		Rust_VariableExpression var = new Rust_VariableExpression();
 		var.variable = new Rust_Variable();
 		var.variable.var = new com.eagle.programmar.Rust.Symbols.Rust_Identifier_Reference();
-		var.variable.var.setValue(name);
+		var.variable.var.setValue(Rust_Variable.rustName(name));
 		Rust_AsExpression as = new Rust_AsExpression();
 		as.expression = wrapExpression(var);
 		as.type = new com.eagle.programmar.Rust.Expressions.Rust_TypeExpression();
@@ -1155,6 +1157,7 @@ public class Rust_Generator
 	private final SupportLibrary _library = Rust_Support.newLibrary();
 	private final HashSet<String> _globals = new HashSet<String>();
 	private java.util.Set<String> _throwing = new HashSet<String>();
+	private final java.util.Set<String> _throwingCalls = new HashSet<String>(); // The functions, by the name a call has
 	private boolean _currentThrows = false;
 	private boolean _mainThrows = false;
 	private String _currentReturnType = "()";
@@ -1215,7 +1218,7 @@ public class Rust_Generator
 			_current.function = function;
 			_current.returnType = returnType;
 			_current.canThrow = canThrow;
-			function.addFunctionParameter(textType("&Rc<Self>"), "self");
+			function.addWrittenParameter(textType("&Rc<Self>"), "self");
 			if (methods.put(method, _current) != null)
 			{
 				throw new RuntimeException("The Rust_Generator needs a different name for each method called " + method + " in " + name);
@@ -1592,7 +1595,7 @@ public class Rust_Generator
 	@Override
 	public Rust_Expression newMethodCall(Rust_Expression object, String method, ArrayList<Rust_Expression> args, AbstractToken source)
 	{
-		return tried(throwsSomewhere(method), Rust_MethodCall.generateMethodCall(object, method, own(args), source));
+		return tried(throwsSomewhere(method), Rust_MethodCall.generateMethodCall(object, Rust_Variable.rustMethodName(method), own(args), source));
 	}
 
 	@Override
@@ -1607,10 +1610,12 @@ public class Rust_Generator
 	@Override
 	public Rust_Expression newSuperCall(String method, ArrayList<Rust_Expression> args, AbstractToken source)
 	{
+		boolean canThrow = throwsSomewhere(method);
+		method = Rust_Variable.rustMethodName(method);
 		ClassDecl owner = _currentClass.base == null ? null : _currentClass.base.owner(method);
 		if (owner == null) throw new RuntimeException("No base of " + _currentClass.name + " has a method " + method);
 		_superCalled.add(owner.name + "." + method);
-		return tried(throwsSomewhere(method), Rust_MethodCall.generateMethodCall(newThis(source), ownName(owner, method), own(args), source));
+		return tried(canThrow, Rust_MethodCall.generateMethodCall(newThis(source), ownName(owner, method), own(args), source));
 	}
 
 	private static String ownName(ClassDecl owner, String method)
@@ -1622,6 +1627,7 @@ public class Rust_Generator
 	public void setThrowing(java.util.Set<String> names)
 	{
 		_throwing.addAll(names);
+		for (String name : names) if (name.indexOf('.') < 0) _throwingCalls.add(Rust_Variable.rustName(name));
 	}
 
 	@Override
@@ -2075,7 +2081,7 @@ public class Rust_Generator
 	public Rust_Expression newOperation(Operation op, ArrayList<Rust_Expression> args, AbstractToken source)
 	{
 		if (args.size() != op.arity) throw new RuntimeException(op + " takes " + op.arity + " arguments, not " + args.size());
-		Rust_Expression a = args.get(0);
+		Rust_Expression a = args.isEmpty() ? null : args.get(0);
 		Rust_Expression b = args.size() > 1 ? args.get(1) : null;
 		Rust_Expression c = args.size() > 2 ? args.get(2) : null;
 		switch (op)

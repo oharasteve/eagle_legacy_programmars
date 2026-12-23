@@ -217,7 +217,7 @@ public class Javascript_Function extends TokenSequence
 		Javascript_FunctionParameter param = new Javascript_FunctionParameter();
 		param.paramName = new Javascript_ParameterName();
 		Javascript_Variable_Definition id = new Javascript_Variable_Definition();
-		id.setValue(name);
+		id.setValue(Javascript_Variable.safeName(name));
 		param.paramName.setWhich(id);
 		if (type != null)
 		{

@@ -30,16 +30,35 @@ public class Rust_Variable extends TokenSequence
 		return var;
 	}
 
-	/** The name a variable has in the generated Rust; definitions and references must agree. */
+	/**
+	 * The name a variable or a function has in the generated Rust; definitions and references must agree.
+	 * No two names become one. Not to be applied to a name that has been through it.
+	 */
 	public static String rustName(String name)
 	{
-		if (RESERVED.contains(name)) return name + "_"; // A name elsewhere, a word of the language here
+		int dot = name.indexOf('.');
+		if (dot > 0) return rustName(name.substring(0, dot)) + name.substring(dot); // hm.get
+
 		// Rust does not like single letter variable names
-		return name.length() == 1 ? name + name : name;
+		if (name.length() == 1) return name + name;
+
+		String word = name.replaceAll("_+$", "");
+		if (RESERVED.contains(word)) return name + "_"; // A name elsewhere, a word of the language here
+		return name.matches("([A-Za-z_])\\1_*") ? name + "_" : name; // cc, now that c is called that
 	}
 
+	/** The name of a method: one letter will do, but it must not be one that every Rc has */
+	public static String rustMethodName(String name)
+	{
+		String word = name.replaceAll("_+$", "");
+		return RESERVED.contains(word) || OF_EVERY_RC.contains(word) ? name + "_" : name;
+	}
+
+	private static final java.util.Set<String> OF_EVERY_RC = new java.util.HashSet<String>(java.util.Arrays.asList(
+			"clone", "to_owned", "into", "try_into", "eq", "ne", "cmp", "partial_cmp", "hash", "borrow", "borrow_mut", "as_ref", "deref", "type_id"));
+
 	private static final java.util.Set<String> RESERVED = new java.util.HashSet<String>(java.util.Arrays.asList(
-			"abstract", "as", "async", "await", "become", "box", "const", "do", "dyn", "enum", "extern", "final", "fn", "impl",
-			"in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref", "static", "struct",
+			"Self", "abstract", "as", "async", "await", "become", "box", "const", "crate", "do", "dyn", "enum", "extern", "final", "fn", "impl",
+			"in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref", "self", "static", "struct",
 			"trait", "try", "type", "typeof", "unsafe", "unsized", "use", "virtual", "where", "yield"));
 }

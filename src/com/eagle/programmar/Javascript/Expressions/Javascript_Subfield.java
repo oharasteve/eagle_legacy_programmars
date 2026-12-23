@@ -104,14 +104,14 @@ public class Javascript_Subfield extends PrecedenceOperator implements EagleRunn
 	public static Javascript_Expression generateProperty(Javascript_Expression expr, String name, AbstractToken source)
 	{
 		Javascript_Expression field = TypeScript_Generator.wrapExpression(
-				Javascript_VariableExpression.generateVariable(Javascript_Variable.newVariable(name), source));
+				Javascript_VariableExpression.generateVariable(Javascript_Variable.newWrittenVariable(name), source));
 		return generateSubfield(expr, field, source);
 	}
 
 	public static Javascript_Expression generateMethodCall(Javascript_Expression expr, String name,
 			ArrayList<Javascript_Expression> args, AbstractToken source)
 	{
-		Javascript_Expression call = Javascript_FunctionCall.generateInvocation(Javascript_Variable.newVariable(name),
+		Javascript_Expression call = Javascript_FunctionCall.generateInvocation(Javascript_Variable.newWrittenVariable(name),
 				args, null, source);
 		return generateSubfield(expr, call, source);
 	}

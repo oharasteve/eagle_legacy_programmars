@@ -40,7 +40,7 @@ import com.eagle.transform.EagleTransformer;
 public class Rust_PrintlnFunction extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
 {
-	public @S(10) Rust_KeywordChoice PRINTLN = new Rust_KeywordChoice("print", "println");
+	public @S(10) Rust_KeywordChoice PRINTLN = new Rust_KeywordChoice("print", "println", "eprint", "eprintln");
 	public @S(20) @NOSPACE Rust_Punctuation bang = new Rust_Punctuation("!");
 	public @S(30) @NOSPACE PunctuationLeftParen leftParen;
 	public @S(40) @NOSPACE SeparatedList<Rust_Expression, PunctuationComma> argList;
@@ -57,7 +57,7 @@ public class Rust_PrintlnFunction extends PrimaryOperator
 			_metrics = new ArgumentsMetrics(interpreter._metrics, PRINTLN.getValue(), PRINTLN);
 		}
 		String result = Rust_LiteralExpression.interpret(interpreter, argList, _metrics);
-		System.out.println(result);
+		(toErr() ? System.err : System.out).println(result);
 	}
 
 	@Override
@@ -66,7 +66,12 @@ public class Rust_PrintlnFunction extends PrimaryOperator
 	{
 		ArrayList<TypeEnum> metrics = transformer.findArgumentsMetric(PRINTLN);
 		AbstractExpression value = Rust_LiteralExpression.transform(transformer, generator, argList, metrics, this);
-		return generator.newPrintFunction1(value, TypeEnum.STRING, true, false, this);
+		return generator.newPrintFunction1(value, TypeEnum.STRING, true, toErr(), this);
+	}
+
+	private boolean toErr()
+	{
+		return PRINTLN.getValue().startsWith("e");
 	}
 
 	// A literal with { or } in it cannot be the format string itself
@@ -83,7 +88,7 @@ public class Rust_PrintlnFunction extends PrimaryOperator
 		print.leftParen = new PunctuationLeftParen();
 		print.rightParen = new PunctuationRightParen();
 		print.argList = new SeparatedList<Rust_Expression, PunctuationComma>();
-		print.PRINTLN.setValue(newLine ? "println" : "print");
+		print.PRINTLN.setValue((toErr ? "e" : "") + (newLine ? "println" : "print"));
 		
 		// Simple case -> println!("str");
 		if (line != null)
@@ -126,7 +131,7 @@ public class Rust_PrintlnFunction extends PrimaryOperator
 		print.leftParen = new PunctuationLeftParen();
 		print.rightParen = new PunctuationRightParen();
 		print.argList = new SeparatedList<Rust_Expression, PunctuationComma>();
-		print.PRINTLN.setValue(newLine ? "println" : "print");
+		print.PRINTLN.setValue((toErr ? "e" : "") + (newLine ? "println" : "print"));
 
 		StringBuffer bracesStr = new StringBuffer();
 		for (int i = 0; i < pieces.size(); i++)

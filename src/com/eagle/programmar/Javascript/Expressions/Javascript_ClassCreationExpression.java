@@ -44,7 +44,7 @@ public class Javascript_ClassCreationExpression extends PrimaryOperator implemen
 		{
 			throw new RuntimeException("Can only create a class, not " + type);
 		}
-		creation.jtype.setWhich(Javascript_Variable.newVariable(reference.name.getPrimaryElement(0).getValue()));
+		creation.jtype.setWhich(Javascript_Variable.newWrittenVariable(reference.name.getPrimaryElement(0).getValue()));
 		if (reference.arguments != null && reference.arguments.isPresent())
 		{
 			creation.typeArguments = reference.arguments;

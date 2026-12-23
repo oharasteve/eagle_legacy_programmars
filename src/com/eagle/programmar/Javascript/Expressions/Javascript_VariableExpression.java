@@ -73,7 +73,7 @@ public class Javascript_VariableExpression extends PrimaryOperator
 		{
 			if (offset == SubscriptEnum.IT_IS_A_HASHMAP)
 			{
-				Javascript_Variable getVar = Javascript_Variable.newVariable(Javascript_Variable.dottedName(var) + ".get");
+				Javascript_Variable getVar = Javascript_Variable.newWrittenVariable(Javascript_Variable.dottedName(var) + ".get");
 				ArrayList<Javascript_Expression> args = new ArrayList<Javascript_Expression>();
 				args.add(subscrExpr);
 				return Javascript_FunctionCall.generateInvocation(getVar, args, null, source);
@@ -96,7 +96,7 @@ public class Javascript_VariableExpression extends PrimaryOperator
 
 			Javascript_VariableQualifier qualifier = new Javascript_VariableQualifier();
 			qualifier.setWhich(subscript);
-			Javascript_Variable subscripted = Javascript_Variable.newVariable(Javascript_Variable.dottedName(var));
+			Javascript_Variable subscripted = Javascript_Variable.newWrittenVariable(Javascript_Variable.dottedName(var));
 			subscripted.qualifiers.addToken(qualifier);
 			return TypeScript_Generator.wrapExpression(generateVariable(subscripted, source));
 		}

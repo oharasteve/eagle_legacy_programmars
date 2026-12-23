@@ -125,7 +125,7 @@ public class Javascript_LambdaFunction extends PrimaryOperator implements EagleR
 			Javascript_LambdaParam param = new Javascript_LambdaParam();
 			param.param = new Javascript_LambdaParam.Javascript_LambdaParamName();
 			Javascript_Variable_Definition id = new Javascript_Variable_Definition();
-			id.setValue(names.get(i));
+			id.setValue(com.eagle.programmar.Javascript.Javascript_Variable.safeName(names.get(i)));
 			param.param.setWhich(id);
 			if (types != null && types.get(i) != null)
 			{

@@ -42,7 +42,7 @@ public class Javascript_InstanceOfExpression extends PrecedenceOperator implemen
 		Javascript_InstanceOfExpression test = new Javascript_InstanceOfExpression();
 		test.expr = value;
 		test.type = new Javascript_Type();
-		test.type.setWhich(Javascript_Variable.newVariable(className));
+		test.type.setWhich(Javascript_Variable.newWrittenVariable(className));
 		test.setTransformationSource(source);
 		return TypeScript_Generator.wrapExpression(test);
 	}

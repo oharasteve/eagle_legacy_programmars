@@ -55,6 +55,8 @@ public enum Operation
 	FIXED_HALF_UP_DECIMAL(2), // (Double, decimals) String: Java's %.2f, which rounds the number as it is printed
 	GROUP_THOUSANDS(1), // (text of a number) String, with commas: 1,234,567.5
 
+	CLOCK_SECONDS(0), // Double: seconds since 1970, with a fraction
+
 	// Decimal numbers, held as their text: "12.50". How many decimals it has is part of the value. All of this is
 	// what .NET's decimal does, and was compared with it; compare two of them with DECIMAL_COMPARE, never as text.
 	DECIMAL_ADD(2), DECIMAL_SUBTRACT(2), DECIMAL_MULTIPLY(2), DECIMAL_DIVIDE(2), DECIMAL_REMAINDER(2), // (decimal, decimal) decimal

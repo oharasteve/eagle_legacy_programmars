@@ -176,7 +176,7 @@ public class Javascript_Data extends TokenSequence
 		// Set data name and type
 		data.target = new Javascript_DeclarationTarget();
 		Javascript_Variable_Definition id = new Javascript_Variable_Definition();
-		id.setValue(name);
+		id.setValue(Javascript_Variable.safeName(name));
 		data.target.setWhich(id);
 		if (type != null)
 		{
