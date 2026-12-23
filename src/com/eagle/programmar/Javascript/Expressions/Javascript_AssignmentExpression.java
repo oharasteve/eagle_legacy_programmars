@@ -206,4 +206,15 @@ public class Javascript_AssignmentExpression extends PrecedenceOperator
 		asgExpr.setTransformationSource(source);
 		return TypeScript_Generator.wrapExpression(asgExpr);
 	}
+
+	/** target = value, where the target is a field or an element */
+	public static Javascript_Expression generateAssignment(Javascript_Expression target, Javascript_Expression value, AbstractToken source)
+	{
+		Javascript_AssignmentExpression asgExpr = new Javascript_AssignmentExpression();
+		asgExpr.var = target;
+		asgExpr.operator.setValue("=");
+		asgExpr.expr = value;
+		asgExpr.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(asgExpr);
+	}
 }

@@ -3,6 +3,9 @@
 
 package com.eagle.programmar.Javascript.Statements;
 
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import java.util.ArrayList;
+import com.eagle.programmar.Javascript.Javascript_Statement;
 import com.eagle.programmar.Javascript.Javascript_Element;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult.Eagle_Statement_Result;
@@ -25,9 +28,9 @@ import com.eagle.tokens.punctuation.PunctuationRightParen;
 public class Javascript_TryStatement extends TokenSequence implements AbstractStatement, EagleRunnableWithResult
 {
 	public @S(10) @DOC("js_try_catch.asp") Javascript_Keyword TRY = new Javascript_Keyword("try");
-	public @S(20) PunctuationLeftBrace leftBrace;
-	public @S(30) @OPT TokenList<Javascript_StatementOrComment> statements;
-	public @S(40) PunctuationRightBrace rightBrace;
+	public @S(20) @INDENT PunctuationLeftBrace leftBrace;
+	public @S(30) @OPT @NEWLINE TokenList<Javascript_StatementOrComment> statements;
+	public @S(40) @OUTDENT PunctuationRightBrace rightBrace;
 	public @S(50) @OPT Javascript_CatchBlock catchBlock;
 	public @S(60) @OPT Javascript_FinallyBlock finallyBlock;
 
@@ -40,8 +43,8 @@ public class Javascript_TryStatement extends TokenSequence implements AbstractSt
 		public static class Javascript_CatchParameter extends TokenSequence
 		{
 			public @S(10) PunctuationLeftParen leftParen;
-			public @S(20) Javascript_Variable_Definition id;
-			public @S(30) PunctuationRightParen rightParen;
+			public @S(20) @NOSPACE Javascript_Variable_Definition id;
+			public @S(30) @NOSPACE PunctuationRightParen rightParen;
 		}
 	}
 
@@ -73,5 +76,42 @@ public class Javascript_TryStatement extends TokenSequence implements AbstractSt
 			if (finallyBlock != null && finallyBlock.isPresent()) interpreter.tryToInterpret(finallyBlock.finallyStatement);
 		}
 		return result;
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator. handler and last may be null.
+	public static Javascript_Statement generateTry(ArrayList<Javascript_Statement> body, String name,
+			Javascript_Statement handler, Javascript_Statement last, AbstractToken source)
+	{
+		Javascript_TryStatement stmt = new Javascript_TryStatement();
+		stmt.leftBrace = new PunctuationLeftBrace();
+		stmt.statements = new TokenList<Javascript_StatementOrComment>();
+		stmt.statements.setPresent(true);
+		for (Javascript_Statement one : body)
+		{
+			Javascript_StatementOrComment inner = new Javascript_StatementOrComment();
+			inner.setWhich(one);
+			stmt.statements.addToken(inner);
+		}
+		stmt.rightBrace = new PunctuationRightBrace();
+		if (handler != null)
+		{
+			stmt.catchBlock = new Javascript_CatchBlock();
+			stmt.catchBlock.setPresent(true);
+			stmt.catchBlock.parameter = new Javascript_CatchBlock.Javascript_CatchParameter();
+			stmt.catchBlock.parameter.setPresent(true);
+			stmt.catchBlock.parameter.leftParen = new PunctuationLeftParen();
+			stmt.catchBlock.parameter.id = new Javascript_Variable_Definition();
+			stmt.catchBlock.parameter.id.setValue(name);
+			stmt.catchBlock.parameter.rightParen = new PunctuationRightParen();
+			stmt.catchBlock.catchStatement = Javascript_Element.generateElement(handler);
+		}
+		if (last != null)
+		{
+			stmt.finallyBlock = new Javascript_FinallyBlock();
+			stmt.finallyBlock.setPresent(true);
+			stmt.finallyBlock.finallyStatement = Javascript_Element.generateElement(last);
+		}
+		stmt.setTransformationSource(source);
+		return TypeScript_Generator.wrapStatement(stmt);
 	}
 }

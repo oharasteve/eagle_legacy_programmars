@@ -193,4 +193,18 @@ public class TS_Type extends TokenSequence implements AbstractType
 		AbstractToken which = first.first.primary.getWhich();
 		return (which instanceof TS_TypeReference) ? (TS_TypeReference) which : null;
 	}
+
+	// Map<K, V> with any key and value type
+	public static TS_Type newMapType(TS_Type key, TS_Type value)
+	{
+		TS_Type newType = newIdentifierType("Map");
+		TS_TypeReference reference = newType.typeReference();
+		reference.arguments = new TS_TypeArguments();
+		reference.arguments.setPresent(true);
+		reference.arguments.arguments = new SeparatedList<TS_Type, PunctuationComma>();
+		reference.arguments.arguments.addPrimaryElement(key);
+		reference.arguments.arguments.addSecondaryElement(new PunctuationComma());
+		reference.arguments.arguments.addPrimaryElement(value);
+		return newType;
+	}
 }

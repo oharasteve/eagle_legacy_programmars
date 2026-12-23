@@ -4,6 +4,15 @@
 
 package com.eagle.programmar.Javascript.TypeScript;
 
+import com.eagle.programmar.Generate.ObjectGenerator;
+import com.eagle.shape.Shape;
+import com.eagle.programmar.Javascript.Javascript_Class;
+import com.eagle.programmar.Javascript.Statements.Javascript_ThrowStatement;
+import com.eagle.programmar.Javascript.Statements.Javascript_TryStatement;
+import com.eagle.programmar.Javascript.Expressions.Javascript_SubscriptExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_NullishExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_NonNullExpression;
+import com.eagle.programmar.Javascript.Expressions.Javascript_InstanceOfExpression;
 import com.eagle.programmar.Javascript.Statements.Javascript_ForEachStatement;
 import com.eagle.programmar.Javascript.Expressions.Javascript_AsExpression;
 import java.util.ArrayList;
@@ -79,7 +88,8 @@ import com.eagle.tokens.interfaces.AbstractExpression;
 
 public class TypeScript_Generator
 		extends EagleGenerator<Javascript_Statement, Javascript_Expression, Javascript_Variable, TS_Type>
-		implements ModernGenerator<Javascript_Statement, Javascript_Expression, Javascript_Variable, TS_Type>
+		implements ModernGenerator<Javascript_Statement, Javascript_Expression, Javascript_Variable, TS_Type>,
+		ObjectGenerator<Javascript_Statement, Javascript_Expression, Javascript_Variable, TS_Type>
 {
 	public static String NAME = "TypeScript";
 	public static String SUFFIX = ".ts";
@@ -140,6 +150,10 @@ public class TypeScript_Generator
 	{
 		_program.elements = new TokenList<Javascript_TopElement>();
 		_program.elements.setPresent(true);
+		for (AbstractToken cls : _classes) // Before the data, which may create one
+		{
+			_program.elements.addToken(Javascript_Program.generateTopElement(cls));
+		}
 		for (Javascript_Statement stmt1 : _globalData)
 		{
 			_program.elements.addToken(Javascript_Program.generateTopElement(stmt1));
@@ -240,7 +254,7 @@ public class TypeScript_Generator
 		{
 			noTypeInProfile("the result of", name + " (void, as the Java_Generator writes it)");
 		}
-		if (name.equals(mainName()))
+		if (_currentClass == null && name.equals(mainName()))
 		{
 			_haveMain = true;
 		}
@@ -249,8 +263,8 @@ public class TypeScript_Generator
 		_currentFunction = new Javascript_Function();
 		_currentFunction.newTypeScriptFunction(returnType, name);
 		_currentFunction.setTransformationSource(source);
-		_allFunctions.add(_currentFunction);
-		if (name.equals(mainName())) _mainFunction = _currentFunction;
+		if (_currentClass == null) _allFunctions.add(_currentFunction);
+		if (_currentClass == null && name.equals(mainName())) _mainFunction = _currentFunction;
 		_localNames.clear();
 	}
 
@@ -269,6 +283,7 @@ public class TypeScript_Generator
 	@Override
 	public void doneMethod()
 	{
+		if (_currentClass != null) _currentClass.generateMethod(_currentFunction);
 		_currentFunction = _previousFunction;
 		_previousFunction = null;
 	}
@@ -1118,5 +1133,378 @@ public class TypeScript_Generator
 		range.add(length);
 		return Javascript_Subfield.generateMethodCall(
 				Javascript_Subfield.generateMethodCall(text, "slice", start, source), "slice", range, source);
+	}
+
+	// ================ Collections, classes and exceptions (Dec 2026) ================
+
+	private ArrayList<AbstractToken> _classes = new ArrayList<AbstractToken>();
+	private Javascript_Class _currentClass = null;
+	private boolean _haveThrown = false;
+	private boolean _haveCompareNumbers = false;
+
+	private static ArrayList<Javascript_Expression> args(Javascript_Expression... exprs)
+	{
+		return new ArrayList<Javascript_Expression>(java.util.Arrays.asList(exprs));
+	}
+
+	private static Javascript_Expression name(String text)
+	{
+		return wrapExpression(Javascript_VariableExpression.generateVariable(Javascript_Variable.newVariable(text), null));
+	}
+
+	private Javascript_Expression call(String function, AbstractToken source, Javascript_Expression... exprs)
+	{
+		return newMethodInvocation(newVariable(function), args(exprs), null, source);
+	}
+
+	private static Javascript_Expression method(Javascript_Expression object, String method, AbstractToken source, Javascript_Expression... exprs)
+	{
+		return Javascript_Subfield.generateMethodCall(object, method, args(exprs), source);
+	}
+
+	private Javascript_Statement assign(Javascript_Expression target, Javascript_Expression value, AbstractToken source)
+	{
+		return newExpressionStatement(Javascript_AssignmentExpression.generateAssignment(target, value, source), source);
+	}
+
+	@Override
+	public TS_Type newShapeType(Shape shape, AbstractToken source)
+	{
+		switch (shape.kind)
+		{
+		case BOOLEAN:
+			return TS_Type.newPrimitiveType("boolean");
+		case INTEGER:
+		case DOUBLE:
+			return TS_Type.newPrimitiveType("number");
+		case STRING:
+			return TS_Type.newPrimitiveType("string");
+		case LIST:
+			return TS_Type.newArrayType(newShapeType(shape.element, source));
+		case MAP:
+		case SORTEDMAP:
+			return TS_Type.newMapType(newShapeType(shape.key, source), newShapeType(shape.element, source));
+		case OBJECT:
+			return TS_Type.newIdentifierType(shape.className);
+		default:
+			throw new RuntimeException("The TypeScript_Generator cannot write the type " + shape + " at " + source);
+		}
+	}
+
+	@Override
+	public Javascript_Expression newShared(Javascript_Expression value, AbstractToken source)
+	{
+		return value; // Arrays, maps and objects are shared already
+	}
+
+	@Override
+	public Javascript_Expression newList(TS_Type element, ArrayList<Javascript_Expression> values, AbstractToken source)
+	{
+		return Javascript_SimpleArray.generateArray(new ArrayList<AbstractExpression>(values), source);
+	}
+
+	@Override
+	public Javascript_Expression newListSize(Javascript_Expression list, AbstractToken source)
+	{
+		return Javascript_Subfield.generateProperty(list, "length", source);
+	}
+
+	@Override
+	public Javascript_Expression newListGet(Javascript_Expression list, Javascript_Expression index, AbstractToken source)
+	{
+		return Javascript_SubscriptExpression.generateSubscript(list, index, source);
+	}
+
+	@Override
+	public Javascript_Statement newListSet(Javascript_Expression list, Javascript_Expression index, Javascript_Expression value, AbstractToken source)
+	{
+		return assign(newListGet(list, index, source), value, source);
+	}
+
+	@Override
+	public Javascript_Statement newListAdd(Javascript_Expression list, Javascript_Expression value, AbstractToken source)
+	{
+		return newExpressionStatement(method(list, "push", source, value), source);
+	}
+
+	@Override
+	public Javascript_Expression newListRemoveAt(Javascript_Expression list, Javascript_Expression index, AbstractToken source)
+	{
+		return newListGet(method(list, "splice", source, index, newNumberExpression("1", source)), newNumberExpression("0", source), source);
+	}
+
+	@Override
+	public Javascript_Expression newListContains(Javascript_Expression list, Javascript_Expression value, AbstractToken source)
+	{
+		return method(list, "includes", source, value);
+	}
+
+	@Override
+	public Javascript_Expression newListSorted(Javascript_Expression list, Shape element, AbstractToken source)
+	{
+		Javascript_Expression copy = call("Array.from", source, list);
+		switch (element.kind)
+		{
+		case STRING:
+			return method(copy, "sort", source);
+		case INTEGER:
+		case DOUBLE:
+			// sort() by itself compares numbers as text
+			if (!_haveCompareNumbers)
+			{
+				_haveCompareNumbers = true;
+				Javascript_Function compare = new Javascript_Function();
+				compare.newTypeScriptFunction(TS_Type.newPrimitiveType("number"), "compareNumbers");
+				compare.addFunctionParameter(TS_Type.newPrimitiveType("number"), "a");
+				compare.addFunctionParameter(TS_Type.newPrimitiveType("number"), "b");
+				compare.addStatement(newReturnStatement(newAdditiveExpression(null, name("a"), AdditiveEnum.MINUS, name("b"), source), source));
+				_allFunctions.add(compare);
+			}
+			return method(copy, "sort", source, name("compareNumbers"));
+		default:
+			throw new RuntimeException("The TypeScript_Generator cannot sort a list of " + element + " yet");
+		}
+	}
+
+	@Override
+	public Javascript_Expression newListReversed(Javascript_Expression list, AbstractToken source)
+	{
+		return method(call("Array.from", source, list), "reverse", source);
+	}
+
+	@Override
+	public Javascript_Expression newListSlice(Javascript_Expression list, Javascript_Expression first, Javascript_Expression limit, AbstractToken source)
+	{
+		return limit == null ? method(list, "slice", source, first) : method(list, "slice", source, first, limit);
+	}
+
+	@Override
+	public Javascript_Expression newListJoin(Javascript_Expression list, Javascript_Expression separator, AbstractToken source)
+	{
+		return method(list, "join", source, separator);
+	}
+
+	@Override
+	public Javascript_Expression newSplit(Javascript_Expression string, Javascript_Expression separator, AbstractToken source)
+	{
+		if (separator != null) return method(string, "split", source, separator);
+		// Runs of anything but white space; null when there are none
+		Javascript_Expression pattern = call("RegExp", source, newLiteralExpression("[^ \\\\t\\\\r\\\\n]+", source), newLiteralExpression("g", source));
+		return Javascript_NullishExpression.generateNullish(method(string, "match", source, pattern),
+				newList(null, new ArrayList<Javascript_Expression>(), source), source);
+	}
+
+	@Override
+	public Javascript_Statement newForEachInList(String name, Javascript_Expression list, ArrayList<Javascript_Statement> body, AbstractToken source)
+	{
+		return Javascript_ForEachStatement.generateForOf(new ArrayList<String>(java.util.Arrays.asList(name)), list, body, source);
+	}
+
+	@Override
+	public Javascript_Expression newMap(TS_Type key, TS_Type value, MapOrder order, AbstractToken source)
+	{
+		return Javascript_ClassCreationExpression.generateCreation(TS_Type.newMapType(key, value), args(), source);
+	}
+
+	@Override
+	public Javascript_Expression newMapSize(Javascript_Expression map, AbstractToken source)
+	{
+		return Javascript_Subfield.generateProperty(map, "size", source);
+	}
+
+	@Override
+	public Javascript_Expression newMapGet(Javascript_Expression map, Javascript_Expression key, AbstractToken source)
+	{
+		return Javascript_NonNullExpression.generateNonNull(method(map, "get", source, key), source);
+	}
+
+	@Override
+	public Javascript_Expression newMapGetOrDefault(Javascript_Expression map, Javascript_Expression key, Javascript_Expression otherwise, AbstractToken source)
+	{
+		return Javascript_NullishExpression.generateNullish(method(map, "get", source, key), otherwise, source);
+	}
+
+	@Override
+	public Javascript_Statement newMapPut(Javascript_Expression map, Javascript_Expression key, Javascript_Expression value, AbstractToken source)
+	{
+		return newExpressionStatement(method(map, "set", source, key, value), source);
+	}
+
+	@Override
+	public Javascript_Expression newMapContains(Javascript_Expression map, Javascript_Expression key, AbstractToken source)
+	{
+		return method(map, "has", source, key);
+	}
+
+	@Override
+	public Javascript_Statement newMapRemove(Javascript_Expression map, Javascript_Expression key, AbstractToken source)
+	{
+		return newExpressionStatement(method(map, "delete", source, key), source);
+	}
+
+	// A sorted map's keys must be strings: numbers would need the key's shape, which no word gives
+	@Override
+	public Javascript_Expression newMapKeys(Javascript_Expression map, MapOrder order, AbstractToken source)
+	{
+		Javascript_Expression keys = call("Array.from", source, method(map, "keys", source));
+		return order == MapOrder.SORTED ? method(keys, "sort", source) : keys;
+	}
+
+	@Override
+	public Javascript_Expression newMapValues(Javascript_Expression map, MapOrder order, AbstractToken source)
+	{
+		if (order == MapOrder.SORTED) throw new RuntimeException("The TypeScript_Generator has no word for the values of a sorted dictionary yet");
+		return call("Array.from", source, method(map, "values", source));
+	}
+
+	@Override
+	public Javascript_Statement newForEachInMap(String key, String value, Javascript_Expression map, MapOrder order, ArrayList<Javascript_Statement> body, AbstractToken source)
+	{
+		Javascript_Expression entries = call("Array.from", source, method(map, "entries", source));
+		// Entries sort by their text, which starts with the key
+		if (order == MapOrder.SORTED) entries = method(entries, "sort", source);
+		return Javascript_ForEachStatement.generateForOf(new ArrayList<String>(java.util.Arrays.asList(key, value)), entries, body, source);
+	}
+
+	@Override
+	public void addClass(String name, String base, AbstractToken source)
+	{
+		_currentClass = Javascript_Class.generateClass(name, base, source);
+		_classes.add(_currentClass);
+	}
+
+	@Override
+	public void addField(String name, TS_Type type, AbstractToken source)
+	{
+		_currentClass.generateField(name, type);
+	}
+
+	@Override
+	public void addConstructor(AbstractToken source)
+	{
+		addMethod(TS_Type.newPrimitiveType("void"), "constructor", source);
+	}
+
+	@Override
+	public void doneClass()
+	{
+		_currentClass = null;
+	}
+
+	@Override
+	public Javascript_Expression newObject(String className, ArrayList<Javascript_Expression> args, AbstractToken source)
+	{
+		return Javascript_ClassCreationExpression.generateCreation(TS_Type.newIdentifierType(className), args, source);
+	}
+
+	@Override
+	public Javascript_Expression newThis(AbstractToken source)
+	{
+		return Javascript_BuiltInVar.generateBuiltIn(BuiltInEnum.SELF, source);
+	}
+
+	@Override
+	public Javascript_Expression newFieldGet(Javascript_Expression object, String field, AbstractToken source)
+	{
+		return Javascript_Subfield.generateProperty(object, field, source);
+	}
+
+	@Override
+	public Javascript_Statement newFieldSet(Javascript_Expression object, String field, Javascript_Expression value, AbstractToken source)
+	{
+		return assign(newFieldGet(object, field, source), value, source);
+	}
+
+	@Override
+	public Javascript_Expression newMethodCall(Javascript_Expression object, String method, ArrayList<Javascript_Expression> args, AbstractToken source)
+	{
+		return Javascript_Subfield.generateMethodCall(object, method, args, source);
+	}
+
+	@Override
+	public Javascript_Statement newSuperConstructor(ArrayList<Javascript_Expression> args, AbstractToken source)
+	{
+		return newExpressionStatement(newMethodInvocation(newVariable("super"), args, null, source), source);
+	}
+
+	@Override
+	public Javascript_Expression newSuperCall(String method, ArrayList<Javascript_Expression> args, AbstractToken source)
+	{
+		return Javascript_Subfield.generateMethodCall(Javascript_BuiltInVar.generateBuiltIn(BuiltInEnum.SUPER, source), method, args, source);
+	}
+
+	@Override
+	public void setThrowing(java.util.Set<String> names)
+	{
+		// Any TypeScript function may throw
+	}
+
+	// class Thrown extends Error { kind: string; constructor(kind: string, message: string) { super(message); this.kind = kind; } }
+	private void needThrown()
+	{
+		if (_haveThrown) return;
+		_haveThrown = true;
+		Javascript_Class thrown = Javascript_Class.generateClass("Thrown", "Error", null);
+		thrown.generateField("kind", TS_Type.newPrimitiveType("string"));
+		Javascript_Function constructor = new Javascript_Function();
+		constructor.newTypeScriptFunction(null, "constructor");
+		constructor.addFunctionParameter(TS_Type.newPrimitiveType("string"), "kind");
+		constructor.addFunctionParameter(TS_Type.newPrimitiveType("string"), "message");
+		constructor.addStatement(newSuperConstructor(args(name("message")), null));
+		constructor.addStatement(newFieldSet(newThis(null), "kind", name("kind"), null));
+		thrown.generateMethod(constructor);
+		_classes.add(0, thrown);
+	}
+
+	@Override
+	public Javascript_Statement newThrow(String kind, Javascript_Expression message, AbstractToken source)
+	{
+		needThrown();
+		return Javascript_ThrowStatement.generateThrow(newObject("Thrown", args(newLiteralExpression(kind, source), message), source), source);
+	}
+
+	@Override
+	public Javascript_Statement newTry(ArrayList<Javascript_Statement> body, ArrayList<Catch<Javascript_Statement>> catches,
+			ArrayList<Javascript_Statement> finallyBody, AbstractToken source)
+	{
+		Javascript_Statement last = finallyBody == null ? null : newBlockStatement(finallyBody, source);
+		if (catches.isEmpty()) return Javascript_TryStatement.generateTry(body, null, null, last, source);
+		needThrown();
+
+		// Built from the last catch back: what none of them takes is thrown again
+		String caught = "thrown";
+		for (Catch<Javascript_Statement> one : catches)
+		{
+			if (one.name != null) caught = one.name;
+		}
+		Javascript_Statement handler = Javascript_ThrowStatement.generateThrow(name(caught), source);
+		for (int i = catches.size() - 1; i >= 0; i--)
+		{
+			Catch<Javascript_Statement> one = catches.get(i);
+			if (one.name != null && !one.name.equals(caught)) throw new RuntimeException("The TypeScript_Generator needs one name for all the catches of a try");
+			Javascript_Expression matches = Javascript_InstanceOfExpression.generateInstanceOf(name(caught), "Thrown", source);
+			Javascript_Expression kinds = null;
+			for (String kind : one.kinds)
+			{
+				Javascript_Expression same = newRelationalExpression(null, Javascript_Subfield.generateProperty(name(caught), "kind", source),
+						RelationalEnum.EQUALS, newLiteralExpression(kind, source), source);
+				kinds = kinds == null ? same : newLogicalOrExpression(kinds, LogicalOrEnum.OR, same, source);
+			}
+			if (kinds != null)
+			{
+				if (one.kinds.size() > 1) kinds = newParenthesizedExpression(kinds, source);
+				matches = newLogicalAndExpression(matches, kinds, source);
+			}
+			ArrayList<Javascript_Statement> otherwise = new ArrayList<Javascript_Statement>(java.util.Arrays.asList(handler));
+			handler = newIfStatement(matches, one.body, otherwise, source);
+		}
+		ArrayList<Javascript_Statement> block = new ArrayList<Javascript_Statement>(java.util.Arrays.asList(handler));
+		return Javascript_TryStatement.generateTry(body, caught, newBlockStatement(block, source), last, source);
+	}
+
+	@Override
+	public Javascript_Expression newExceptionMessage(String name, AbstractToken source)
+	{
+		return Javascript_Subfield.generateProperty(name(name), "message", source);
 	}
 }

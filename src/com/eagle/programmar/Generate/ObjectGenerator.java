@@ -24,10 +24,16 @@ public interface ObjectGenerator<Stmt extends AbstractStatement, Expr extends Ab
 		Var extends AbstractVariable, Type extends AbstractType>
 {
 	/** The order a dictionary is walked in. */
-	enum MapOrder { INSERTION, SORTED, UNSPECIFIED }
+	enum MapOrder { INSERTION, SORTED }
 
 	/** The type a shape describes. Stops by name if any part of it is unknown or mixed. */
 	default Type newShapeType(Shape shape, AbstractToken source) { throw noWord("the type " + shape); }
+
+	/**
+	 * A list, dictionary or object about to be known by one more name: assigned from a variable or
+	 * field, passed, returned. Not for one just made. Targets that share by themselves give it back.
+	 */
+	default Expr newShared(Expr value, AbstractToken source) { throw noWord("sharing a list or an object"); }
 
 	// Lists. Indexes count from zero and are in range; a source with other rules (Python's -1)
 	// writes the index out first.
@@ -83,13 +89,13 @@ public interface ObjectGenerator<Stmt extends AbstractStatement, Expr extends Ab
 	default Stmt newMapRemove(Expr map, Expr key, AbstractToken source) { throw noWord("removing from a dictionary"); }
 
 	/** The keys as a new list, in the dictionary's order */
-	default Expr newMapKeys(Expr map, AbstractToken source) { throw noWord("the keys of a dictionary"); }
+	default Expr newMapKeys(Expr map, MapOrder order, AbstractToken source) { throw noWord("the keys of a dictionary"); }
 
 	/** The values as a new list, in the dictionary's order */
-	default Expr newMapValues(Expr map, AbstractToken source) { throw noWord("the values of a dictionary"); }
+	default Expr newMapValues(Expr map, MapOrder order, AbstractToken source) { throw noWord("the values of a dictionary"); }
 
 	/** One turn per entry, over the entries there were at the start */
-	default Stmt newForEachInMap(String key, String value, Expr map, ArrayList<Stmt> body, AbstractToken source) { throw noWord("a loop over a dictionary"); }
+	default Stmt newForEachInMap(String key, String value, Expr map, MapOrder order, ArrayList<Stmt> body, AbstractToken source) { throw noWord("a loop over a dictionary"); }
 
 	// Classes. Bases are added before the classes that extend them. Between addClass and doneClass,
 	// addMethod, addMethodParameter, addStatement and doneMethod make the class's methods.

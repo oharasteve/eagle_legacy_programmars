@@ -4,6 +4,8 @@
 
 package com.eagle.programmar.Javascript.Expressions;
 
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
@@ -25,5 +27,15 @@ public class Javascript_NullishExpression extends PrecedenceOperator implements 
 		JsRuntime rt = JsRuntime.of(interpreter);
 		EagleValue a = rt.eval(left);
 		interpreter.pushEagleValue(JsValues.isNullish(a) ? rt.eval(right) : a);
+	}
+
+	// Added on the shane branch, Dec 2026: (value ?? otherwise), for the TypeScript_Generator
+	public static Javascript_Expression generateNullish(Javascript_Expression value, Javascript_Expression otherwise, AbstractToken source)
+	{
+		Javascript_NullishExpression nullish = new Javascript_NullishExpression();
+		nullish.left = value;
+		nullish.right = Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(otherwise, source);
+		nullish.setTransformationSource(source);
+		return Javascript_Parenthesized_Expression.generateParentheses(TypeScript_Generator.wrapExpression(nullish), source);
 	}
 }

@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.Javascript.Statements;
 
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
+import com.eagle.programmar.Javascript.Javascript_Statement;
 import com.eagle.programmar.Javascript.Javascript_Expression;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult.Eagle_Statement_Result;
@@ -23,11 +25,22 @@ public class Javascript_ThrowStatement extends TokenSequence implements Abstract
 	public @S(20) Javascript_Expression expression;
 	public @S(30) @OPT PunctuationComma comma;
 	public @S(40) @OPT Javascript_Expression extraExpression;
-	public @S(50) @OPT PunctuationSemicolon semicolon;
+	public @S(50) @OPT @NOSPACE PunctuationSemicolon semicolon;
 
 	@Override
 	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
 	{
 		throw new JsValues.JsThrow(JsRuntime.of(interpreter).eval(expression));
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Statement generateThrow(Javascript_Expression value, AbstractToken source)
+	{
+		Javascript_ThrowStatement stmt = new Javascript_ThrowStatement();
+		stmt.expression = value;
+		stmt.semicolon = new PunctuationSemicolon();
+		stmt.semicolon.setPresent(true);
+		stmt.setTransformationSource(source);
+		return TypeScript_Generator.wrapStatement(stmt);
 	}
 }

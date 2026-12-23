@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Javascript;
 
+import com.eagle.programmar.Javascript.TypeScript.TS_Type;
 import com.eagle.programmar.Javascript.Symbols.Javascript_Class_Definition;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
@@ -52,9 +53,9 @@ public class Javascript_Class extends TokenSequence implements EagleRunnable
 	public @S(35) @OPT TS_Generics generics;
 	public @S(40) @OPT Javascript_ClassExtends extend;
 	public @S(45) @OPT Javascript_ClassImplements implement;
-	public @S(50) PunctuationLeftBrace leftBrace;
+	public @S(50) @INDENT PunctuationLeftBrace leftBrace;
 	public @S(60) @OPT TokenList<Javascript_ClassElement> elements;
-	public @S(70) PunctuationRightBrace rightBrace;
+	public @S(70) @OUTDENT PunctuationRightBrace rightBrace;
 
 	public static class Javascript_ClassExtends extends TokenSequence
 	{
@@ -86,12 +87,12 @@ public class Javascript_Class extends TokenSequence implements EagleRunnable
 		public @S(10) @OPT Javascript_Keyword STATIC = new Javascript_Keyword("static");
 		public @S(15) @OPT Javascript_KeywordChoice ASYNC = new Javascript_KeywordChoice("async", "readonly", "override");
 		public @S(20) @OPT Javascript_KeywordChoice GET = new Javascript_KeywordChoice("get", "set");
-		public @S(30) Javascript_MemberName name;
+		public @S(30) @NEWLINE Javascript_MemberName name;
 		public @S(33) @OPT Javascript_Punctuation optional = new Javascript_Punctuation("?");
 		public @S(36) @OPT TS_Generics generics;
-		public @S(40) PunctuationLeftParen leftParen;
-		public @S(50) @OPT Javascript_FunctionParameters params;
-		public @S(60) PunctuationRightParen rightParen;
+		public @S(40) @NOSPACE PunctuationLeftParen leftParen;
+		public @S(50) @OPT @NOSPACE Javascript_FunctionParameters params;
+		public @S(60) @NOSPACE PunctuationRightParen rightParen;
 		public @S(65) @OPT TS_TypeAnnotation returns;
 		public @S(70) @OPT Javascript_FunctionBody body; // absent in an abstract or overload signature
 		public @S(80) @OPT PunctuationSemicolon semicolon;
@@ -139,11 +140,11 @@ public class Javascript_Class extends TokenSequence implements EagleRunnable
 		public @S(2) @OPT Javascript_ClassModifiers modifiers;
 		public @S(10) @OPT Javascript_Keyword STATIC = new Javascript_Keyword("static");
 		public @S(15) @OPT Javascript_KeywordChoice READONLY = new Javascript_KeywordChoice("readonly", "accessor");
-		public @S(20) Javascript_MemberName name;
+		public @S(20) @NEWLINE Javascript_MemberName name;
 		public @S(30) @OPT Javascript_PunctuationChoice optional = new Javascript_PunctuationChoice("?", "!");
 		public @S(40) @OPT TS_TypeAnnotation tsType;
 		public @S(50) @OPT Javascript_FieldValue value;
-		public @S(60) @OPT PunctuationSemicolon semicolon;
+		public @S(60) @OPT @NOSPACE PunctuationSemicolon semicolon;
 
 		public static class Javascript_FieldValue extends TokenSequence
 		{
@@ -166,5 +167,68 @@ public class Javascript_Class extends TokenSequence implements EagleRunnable
 		JsRuntime rt = JsRuntime.of(interpreter);
 		if (name != null && name.isPresent() && !rt.env.hasLocal(name.getValue()))
 			rt.env.define(name.getValue(), rt.makeClass(name.getValue(), extend, elements, this));
+	}
+
+	// Added on the shane branch, Dec 2026: a class as the TypeScript_Generator writes it
+	public static Javascript_Class generateClass(String className, String base, AbstractToken source)
+	{
+		Javascript_Class cls = new Javascript_Class();
+		cls.name = new Javascript_Class_Definition();
+		cls.name.setPresent(true);
+		cls.name.setValue(className);
+		if (base != null)
+		{
+			cls.extend = new Javascript_ClassExtends();
+			cls.extend.setPresent(true);
+			cls.extend.name = new SeparatedList<Javascript_Class_Reference, PunctuationPeriod>();
+			Javascript_Class_Reference ref = new Javascript_Class_Reference();
+			ref.setValue(base);
+			cls.extend.name.addPrimaryElement(ref);
+		}
+		cls.leftBrace = new PunctuationLeftBrace();
+		cls.elements = new TokenList<Javascript_ClassElement>();
+		cls.elements.setPresent(true);
+		cls.rightBrace = new PunctuationRightBrace();
+		cls.setTransformationSource(source);
+		return cls;
+	}
+
+	private static Javascript_MemberName memberName(String text)
+	{
+		Javascript_Function_Definition id = new Javascript_Function_Definition();
+		id.setValue(text);
+		Javascript_MemberName member = new Javascript_MemberName();
+		member.setWhich(id);
+		return member;
+	}
+
+	public void generateField(String fieldName, TS_Type type)
+	{
+		Javascript_ClassField field = new Javascript_ClassField();
+		field.name = memberName(fieldName);
+		field.tsType = TS_TypeAnnotation.generateAnnotation(type);
+		field.tsType.setPresent(true);
+		field.semicolon = new PunctuationSemicolon();
+		field.semicolon.setPresent(true);
+		Javascript_ClassElement element = new Javascript_ClassElement();
+		element.setWhich(field);
+		elements.addToken(element);
+	}
+
+	/** The function becomes a method; a constructor has no result type */
+	public void generateMethod(Javascript_Function function)
+	{
+		Javascript_Method method = new Javascript_Method();
+		String text = function.implementation.id.getValue();
+		method.name = memberName(text);
+		method.leftParen = function.implementation.leftParen;
+		method.params = function.implementation.params;
+		method.rightParen = function.implementation.rightParen;
+		if (!text.equals("constructor")) method.returns = function.implementation.returns;
+		method.body = function.implementation.body;
+		method.body.setPresent(true);
+		Javascript_ClassElement element = new Javascript_ClassElement();
+		element.setWhich(method);
+		elements.addToken(element);
 	}
 }

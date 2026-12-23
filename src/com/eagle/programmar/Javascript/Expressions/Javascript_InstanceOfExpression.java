@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Javascript.Expressions;
 
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 import com.eagle.programmar.Javascript.Javascript_Expression;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
@@ -33,5 +34,16 @@ public class Javascript_InstanceOfExpression extends PrecedenceOperator implemen
 			String kind = ((com.eagle.tokens.TerminalToken) which).getValue();
 			interpreter.pushBool("Array".equals(kind) ? value.isArray() : "String".equals(kind) ? value.isString() : false);
 		}
+	}
+
+	// Added on the shane branch, Dec 2026: for the TypeScript_Generator
+	public static Javascript_Expression generateInstanceOf(Javascript_Expression value, String className, AbstractToken source)
+	{
+		Javascript_InstanceOfExpression test = new Javascript_InstanceOfExpression();
+		test.expr = value;
+		test.type = new Javascript_Type();
+		test.type.setWhich(Javascript_Variable.newVariable(className));
+		test.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(test);
 	}
 }

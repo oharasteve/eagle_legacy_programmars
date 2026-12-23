@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Javascript.Expressions;
 
+import com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator;
 import com.eagle.programmar.Javascript.Javascript_Expression;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
@@ -22,5 +23,14 @@ public class Javascript_NonNullExpression extends PrecedenceOperator implements 
 	public void interpret(EagleInterpreter interpreter)
 	{
 		interpreter.pushEagleValue(JsRuntime.of(interpreter).eval(left));
+	}
+
+	// Added on the shane branch, Dec 2026: value!, for the TypeScript_Generator
+	public static Javascript_Expression generateNonNull(Javascript_Expression value, AbstractToken source)
+	{
+		Javascript_NonNullExpression nonNull = new Javascript_NonNullExpression();
+		nonNull.left = value;
+		nonNull.setTransformationSource(source);
+		return TypeScript_Generator.wrapExpression(nonNull);
 	}
 }
