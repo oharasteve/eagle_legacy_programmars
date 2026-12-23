@@ -34,6 +34,12 @@ public class CSharp_ReturnStatement extends TokenSequence
 	@Override
 	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
 	{
+		// Added on the shane branch, Dec 2026: return; in a void method
+		if (expression == null || !expression.isPresent())
+		{
+			return Eagle_Statement_Result.RETURN;
+		}
+
 		EagleValue val = interpreter.getEagleValue(expression);
 
 		AbstractToken parent = this.getParent();

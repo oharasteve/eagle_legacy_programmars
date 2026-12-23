@@ -9,6 +9,8 @@ import com.eagle.math.EagleArray;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.CSharp.Symbols.CSharp_Identifier_Reference;
 import com.eagle.programmar.CSharp.Terminals.CSharp_KeywordChoice;
+import com.eagle.programmar.CSharp.Values.CSharp_FunctionValue;
+import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
@@ -49,10 +51,31 @@ public class CSharp_Variable extends TokenSequence implements EagleRunnable, Abs
 	{
 		CSharp_Identifier_Reference which = (CSharp_Identifier_Reference) firstId.getWhich();
 		EagleValue value = interpreter.findSymbol(which.toString());
+		if (value == null)
+		{
+			// Added on the shane branch, Dec 2026: a method named as a value (a method group)
+			AbstractFunction fn = interpreter.findFunction(which.toString());
+			if (fn instanceof CSharp_Method)
+			{
+				value = new CSharp_FunctionValue((CSharp_Method) fn);
+			}
+		}
+
 		if (subscript != null && subscript.size() > 0)
 		{
-			EagleArray array = (EagleArray) value;
 			int sub = interpreter.getIntValue(subscript.first().expr);
+			if (value != null && value.isString())
+			{
+				// Added on the shane branch, Dec 2026: a string's char, str[i]
+				String str = value.forceStringValue();
+				if (sub < 0 || sub >= str.length())
+				{
+					throw new RuntimeException("IndexOutOfRangeException: " + sub + " in a string of length " + str.length());
+				}
+				interpreter.pushStr(str.substring(sub, sub + 1));
+				return;
+			}
+			EagleArray array = (EagleArray) value;
 			EagleValue val = array.getValue(sub);
 			interpreter.pushEagleValue(val);
 		}

@@ -38,4 +38,17 @@ public final class Rust_MethodCall
 		mc.setTransformationSource(source);
 		return Rust_Generator.wrapExpression(mc);
 	}
+
+	public static Rust_Expression generateMethodCall(Rust_Expression receiver, String method, AbstractToken source)
+	{
+		return generateMethodCall(receiver, method, new ArrayList<Rust_Expression>(), source);
+	}
+
+	public static Rust_Expression generateMethodCall(Rust_Expression receiver, String method, Rust_Expression arg,
+			AbstractToken source)
+	{
+		ArrayList<Rust_Expression> args = new ArrayList<Rust_Expression>();
+		args.add(arg);
+		return generateMethodCall(receiver, method, args, source);
+	}
 }

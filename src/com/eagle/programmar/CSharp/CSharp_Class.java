@@ -109,9 +109,21 @@ public class CSharp_Class extends TokenSequence implements EagleRunnable, Abstra
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
+		// Changed on the shane branch, Dec 2026: the fields are set before Main runs, wherever
+		// they are in the class, as C# initializes static fields before the first method call
 		for (CSharp_ClassElement element : elements._elements)
 		{
-			interpreter.tryToInterpret(element);
+			if (!(element.getWhich() instanceof CSharp_Method))
+			{
+				interpreter.tryToInterpret(element);
+			}
+		}
+		for (CSharp_ClassElement element : elements._elements)
+		{
+			if (element.getWhich() instanceof CSharp_Method)
+			{
+				interpreter.tryToInterpret(element);
+			}
 		}
 	}
 

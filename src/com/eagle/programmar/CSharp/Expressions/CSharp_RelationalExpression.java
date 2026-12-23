@@ -59,6 +59,40 @@ public class CSharp_RelationalExpression extends PrecedenceOperator
 				return;
 			}
 		}
+		else if (leftValue.isBoolean() && rightValue.isBoolean() && (oper.equals("==") || oper.equals("!=")))
+		{
+			// Added on the shane branch, Dec 2026: flag == true
+			boolean same = leftValue.forceBooleanValue() == rightValue.forceBooleanValue();
+			interpreter.pushBool(oper.equals("==") ? same : !same);
+			return;
+		}
+		else if (leftValue.isDouble() || rightValue.isDouble())
+		{
+			// Added on the shane branch, Dec 2026: 1.5 < 1.7 compares the doubles, not their whole parts
+			double leftDbl = leftValue.forceDoubleValue();
+			double rightDbl = rightValue.forceDoubleValue();
+			switch (oper)
+			{
+			case "==":
+				interpreter.pushBool(leftDbl == rightDbl);
+				return;
+			case "!=":
+				interpreter.pushBool(leftDbl != rightDbl);
+				return;
+			case "<":
+				interpreter.pushBool(leftDbl < rightDbl);
+				return;
+			case "<=":
+				interpreter.pushBool(leftDbl <= rightDbl);
+				return;
+			case ">":
+				interpreter.pushBool(leftDbl > rightDbl);
+				return;
+			case ">=":
+				interpreter.pushBool(leftDbl >= rightDbl);
+				return;
+			}
+		}
 		else
 		{
 			int leftInt = leftValue.forceIntegerValue();

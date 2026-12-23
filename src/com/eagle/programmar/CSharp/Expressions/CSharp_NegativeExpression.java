@@ -41,6 +41,13 @@ public class CSharp_NegativeExpression extends PrimaryOperator
 		}
 		_metrics.operated(value.getType());
 
+		// Added on the shane branch, Dec 2026: -2.5
+		if (value.isDouble())
+		{
+			interpreter.pushDouble(oper.equals("-") ? -value.forceDoubleValue() : value.forceDoubleValue());
+			return;
+		}
+
 		int val = value.forceIntegerValue();
 		switch (oper)
 		{

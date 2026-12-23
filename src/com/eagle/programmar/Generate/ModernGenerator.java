@@ -113,6 +113,51 @@ public interface ModernGenerator<Stmt extends AbstractStatement, Expr extends Ab
 		return null;
 	}
 
+	// Added on the shane branch, Dec 2026, for C#'s tuples, foreach and string methods
+
+	/** The type of a tuple, (T1, T2, ...). */
+	default Type newTupleType(java.util.ArrayList<Type> elements, AbstractToken source)
+	{
+		throw noWord("a tuple type");
+	}
+
+	/** The type of a plain function (a named method, nothing captured) with these parameters and result. */
+	default Type newFunctionPointerType(java.util.ArrayList<Type> params, Type returns, AbstractToken source)
+	{
+		throw noWord("a function pointer type");
+	}
+
+	/** A tuple, (e1, e2, ...). */
+	default Expr newTupleExpression(java.util.ArrayList<Expr> elements, AbstractToken source)
+	{
+		throw noWord("a tuple");
+	}
+
+	/**
+	 * As newForEachStatement, over a list that is held by reference (a constant array, C#'s
+	 * foreach): each element is copied out and the list can be walked again.
+	 */
+	default Stmt newForEachElementStatement(java.util.ArrayList<String> names, Expr collection,
+			java.util.ArrayList<Stmt> actions, AbstractToken source)
+	{
+		throw noWord("a for-each loop");
+	}
+
+	/** The string without the given characters (null: white space) at its start, or else at its end. */
+	default Expr newTrimSideFunction(Expr expr, boolean atStart, String chars, AbstractToken source)
+	{
+		throw noWord("trimming one side of a string");
+	}
+
+	/**
+	 * Compare at most length chars of strA from indexA with those of strB from indexB, by char
+	 * code: negative, zero or positive.
+	 */
+	default Expr newCompareOrdinal(Expr strA, Expr indexA, Expr strB, Expr indexB, Expr length, AbstractToken source)
+	{
+		throw noWord("an ordinal comparison of two substrings");
+	}
+
 	private RuntimeException noWord(String construct)
 	{
 		return new RuntimeException("The " + getClass().getSimpleName() + " has no word for " + construct + " yet");

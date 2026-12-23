@@ -11,19 +11,19 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.interpret.EagleRunnableWithResult.Eagle_Statement_Result;
 import com.eagle.math.EagleValue;
-import com.eagle.programmar.CSharp.CSharp_Argument;
-import com.eagle.programmar.CSharp.CSharp_Argument.CSharp_ArgumentOut;
 import com.eagle.programmar.CSharp.CSharp_ArgumentList;
 import com.eagle.programmar.CSharp.CSharp_ArgumentList.CSharp_MoreArguments;
 import com.eagle.programmar.CSharp.CSharp_Expression;
 import com.eagle.programmar.CSharp.CSharp_Generator;
 import com.eagle.programmar.CSharp.CSharp_Method;
+import com.eagle.programmar.CSharp.CSharp_Method.CSharp_MethodBody.CSharp_MethodLambda;
 import com.eagle.programmar.CSharp.CSharp_Method.CSharp_MethodParameter;
 import com.eagle.programmar.CSharp.CSharp_MethodImplementation;
 import com.eagle.programmar.CSharp.CSharp_StatementOrComment;
 import com.eagle.programmar.CSharp.CSharp_Type.CSharp_GenericType;
 import com.eagle.programmar.CSharp.CSharp_Variable;
 import com.eagle.programmar.CSharp.Symbols.CSharp_Identifier_Reference;
+import com.eagle.programmar.CSharp.Values.CSharp_FunctionValue;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
@@ -51,21 +51,40 @@ public class CSharp_MethodInvocation extends PrimaryOperator
 		AbstractToken token = methodName.firstId.getWhich();
 		if (token instanceof CSharp_Identifier_Reference)
 		{
-			// Look it up
+			// Look it up: a variable holding a method (a method group or delegate), else a method
 			String name = ((CSharp_Identifier_Reference) token).getValue();
-			AbstractFunction fn = interpreter.findFunction(name);
-			if (fn == null)
+			CSharp_Method meth = null;
+			EagleValue value = interpreter.findSymbol(name);
+			if (value instanceof CSharp_FunctionValue)
 			{
-				throw new RuntimeException("Unable to find a method named " + name);
+				meth = ((CSharp_FunctionValue) value).getMethod();
 			}
-			CSharp_Method meth = (CSharp_Method) fn;
+			else
+			{
+				AbstractFunction fn = interpreter.findFunction(name);
+				if (fn == null)
+				{
+					throw new RuntimeException("Unable to find a method named " + name);
+				}
+				meth = (CSharp_Method) fn;
+			}
+			meth.prepareMetrics(interpreter);
+
+			// Changed on the shane branch, Dec 2026: the arguments are evaluated in the caller,
+			// before any parameter is set, so f(b, a) with parameters (a, b) gets the caller's a
+			ArrayList<EagleValue> args = new ArrayList<EagleValue>();
+			if (argList != null && argList.isPresent())
+			{
+				args = argList.interpretValues(interpreter);
+			}
 
 			// Make sure the function args match up
-			int argCount = 0;
-			if (argList.arg.isPresent()) argCount = 1;
-			if (argList.moreArgs != null && argList.moreArgs.isPresent()) argCount += argList.moreArgs.size();
-
-			int paramCount = meth.parameters.params.getPrimaryCount();
+			int argCount = args.size();
+			int paramCount = 0;
+			if (meth.parameters != null && meth.parameters.params != null)
+			{
+				paramCount = meth.parameters.params.getPrimaryCount();
+			}
 			if (argCount != paramCount)
 			{
 				throw new RuntimeException(
@@ -76,25 +95,12 @@ public class CSharp_MethodInvocation extends PrimaryOperator
 
 			// Now assign all the parameters
 			ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
-			if (argCount > 0)
+			for (int i = 0; i < argCount; i++)
 			{
-				CSharp_Argument arg = argList.arg;
-				for (int i = 0; i < argCount; i++)
-				{
-					if (i > 0)
-					{
-						arg = argList.moreArgs._elements.get(i - 1).arg;
-					}
-					CSharp_MethodParameter param = meth.parameters.params.getPrimaryElement(i);
-					AbstractToken which = arg.getWhich();
-					if (which instanceof CSharp_ArgumentOut)
-					{
-						CSharp_Expression expr = ((CSharp_ArgumentOut) which).arg;
-						EagleValue val = interpreter.getEagleValue(expr);
-						interpreter.setSymbol(param.id, param.id.getValue(), val);
-						argTypes.add(val.getType());
-					}
-				}
+				CSharp_MethodParameter param = meth.parameters.params.getPrimaryElement(i);
+				EagleValue val = args.get(i);
+				interpreter.setSymbol(param.id, param.id.getValue(), val);
+				argTypes.add(val.getType());
 			}
 
 			// Prepare to evaluate the method
@@ -110,6 +116,21 @@ public class CSharp_MethodInvocation extends PrimaryOperator
 				{
 					result = interpreter.tryToInterpret(stmt);
 					if (result != Eagle_Statement_Result.NORMAL) break;
+				}
+			}
+			else if (body instanceof CSharp_MethodLambda)
+			{
+				// Added on the shane branch, Dec 2026: an expression-bodied method, => expr
+				CSharp_MethodLambda lambda = (CSharp_MethodLambda) body;
+				if (meth.returnsVoid())
+				{
+					interpreter.tryToInterpret(lambda.returnValue);
+				}
+				else
+				{
+					EagleValue returned = interpreter.getEagleValue(lambda.returnValue);
+					meth._returnMetrics.returned(returned.getType());
+					interpreter.pushEagleValue(returned);
 				}
 			}
 
@@ -138,7 +159,8 @@ public class CSharp_MethodInvocation extends PrimaryOperator
 			String name = id.getValue();
 			ArrayList<AbstractExpression> args = new ArrayList<AbstractExpression>();
 			ArrayList<TypeEnum> types = transformer.findArgumentsMetricForFunction(name);
-			if (this.argList != null && this.argList.isPresent())
+			// Changed on the shane branch, Dec 2026: f() has an argument list with no argument in it
+			if (this.argList != null && this.argList.isPresent() && argList.arg != null && argList.arg.isPresent())
 			{
 				CSharp_Expression expr1 = argList.arg.getExpression();
 				args.add(transformer.transformExpression(generator, expr1));

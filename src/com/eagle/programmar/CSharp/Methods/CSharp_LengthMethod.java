@@ -3,9 +3,13 @@
 
 package com.eagle.programmar.CSharp.Methods;
 
+import java.util.ArrayList;
+
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleArray;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.CSharp.CSharp_Expression;
 import com.eagle.programmar.CSharp.CSharp_Generator;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Keyword;
@@ -29,7 +33,15 @@ public class CSharp_LengthMethod extends PrecedenceOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		String leftStr = interpreter.getStrValue(expression);
+		// Changed on the shane branch, Dec 2026: an array's Length as well as a string's
+		EagleValue value = interpreter.getEagleValue(expression);
+		if (value.isArray())
+		{
+			ArrayList<EagleValue> values = ((EagleArray) value).getArrayValue();
+			interpreter.pushInt(values == null ? 0 : values.size());
+			return;
+		}
+		String leftStr = value.forceStringValue();
 		interpreter.pushInt(leftStr.length());
 	}
 

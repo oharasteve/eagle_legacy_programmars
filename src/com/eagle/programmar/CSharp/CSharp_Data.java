@@ -10,9 +10,11 @@ import com.eagle.generate.StaticEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
+import com.eagle.programmar.CSharp.Expressions.CSharp_ClassCreationWithInitializers;
 import com.eagle.programmar.CSharp.Symbols.CSharp_Variable_Definition;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Comment;
 import com.eagle.programmar.CSharp.Terminals.CSharp_KeywordChoice;
+import com.eagle.programmar.Generate.ModernGenerator;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
@@ -89,6 +91,11 @@ public class CSharp_Data extends TokenSequence
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
 		ArrayList<AbstractStatement> result = new ArrayList<AbstractStatement>();
+		if (dataBody.type.isVar())
+		{
+			result.add(transformVar(transformer, generator));
+			return result;
+		}
 		AbstractType newType = CSharp_Type.findType(generator, dataBody.type);
 
 		String name = dataBody.id.getValue();
@@ -111,6 +118,28 @@ public class CSharp_Data extends TokenSequence
 		}
 
 		return result;
+	}
+
+	// Added on the shane branch, Dec 2026: var x = new T[] { ... } is declared as a T[];
+	// any other var x = value leaves the type to the target
+	private AbstractStatement transformVar(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		String name = dataBody.id.getValue();
+		if (dataBody.initialValue == null || !dataBody.initialValue.isPresent()
+				|| (dataBody.moreIds != null && dataBody.moreIds.size() > 0))
+		{
+			throw new RuntimeException("var needs one initial value: " + this);
+		}
+		CSharp_Expression initExpr = dataBody.initialValue.expression;
+		AbstractExpression initial = transformer.transformExpression(generator, initExpr);
+		if (initExpr.getWhich() instanceof CSharp_ClassCreationWithInitializers)
+		{
+			CSharp_Type arrayType = ((CSharp_ClassCreationWithInitializers) initExpr.getWhich()).cstype;
+			AbstractType newType = CSharp_Type.findType(generator, arrayType);
+			return generator.newDataDeclaration(StaticEnum.NONE, name, null, newType, initial, this);
+		}
+		return ModernGenerator.of(generator, "var").newFunctionValueDeclaration(name, initial, this);
 	}
 
 	// Called directly from CSharp_Program for static class-level data

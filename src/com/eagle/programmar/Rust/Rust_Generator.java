@@ -5,8 +5,6 @@ package com.eagle.programmar.Rust;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import com.eagle.tokens.punctuation.PunctuationComma;
-import com.eagle.tokens.SeparatedList;
 import com.eagle.programmar.Rust.Functions.Rust_MethodCall;
 
 import com.eagle.core.AbstractLanguage;
@@ -30,9 +28,6 @@ import com.eagle.generate.TypeEnum;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.parsers.ParserManager;
 import com.eagle.programmar.Generate.ModernGenerator;
-import com.eagle.programmar.Rust.Expressions.Rust_IfExpression;
-import com.eagle.programmar.Rust.Expressions.Rust_Closure;
-import com.eagle.programmar.Rust.Rust_Program.Rust_TopElement;
 import com.eagle.programmar.Rust.Expressions.Rust_AdditiveExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_AsExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_AssignmentExpression;
@@ -40,8 +35,10 @@ import com.eagle.programmar.Rust.Expressions.Rust_BitwiseExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_BuiltIn;
 import com.eagle.programmar.Rust.Expressions.Rust_CallExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_ClassCreationExpression;
+import com.eagle.programmar.Rust.Expressions.Rust_Closure;
 import com.eagle.programmar.Rust.Expressions.Rust_ExpressionArray;
 import com.eagle.programmar.Rust.Expressions.Rust_FunctionCall;
+import com.eagle.programmar.Rust.Expressions.Rust_IfExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_LogicalAndExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_LogicalOrExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_MultiplicativeExpression;
@@ -64,11 +61,14 @@ import com.eagle.programmar.Rust.Functions.Rust_StartsWithMethod;
 import com.eagle.programmar.Rust.Functions.Rust_ToStringMethod;
 import com.eagle.programmar.Rust.Functions.Rust_TrimMethod;
 import com.eagle.programmar.Rust.Functions.Rust_UnwrapMethod;
+import com.eagle.programmar.Rust.Rust_Program.Rust_TopElement;
+import com.eagle.programmar.Rust.Rust_Type.Rust_TypePrimitive;
 import com.eagle.programmar.Rust.Statements.Rust_Block_Statement;
 import com.eagle.programmar.Rust.Statements.Rust_BreakStatement;
 import com.eagle.programmar.Rust.Statements.Rust_ConstStatement;
 import com.eagle.programmar.Rust.Statements.Rust_ExitStatement;
 import com.eagle.programmar.Rust.Statements.Rust_ExpressionStatement;
+import com.eagle.programmar.Rust.Statements.Rust_ForEachStatement;
 import com.eagle.programmar.Rust.Statements.Rust_ForStatement;
 import com.eagle.programmar.Rust.Statements.Rust_IfStatement;
 import com.eagle.programmar.Rust.Statements.Rust_LetStatement;
@@ -84,9 +84,11 @@ import com.eagle.programmar.Rust.Terminals.Rust_HexNumber;
 import com.eagle.programmar.Rust.Terminals.Rust_Literal;
 import com.eagle.programmar.Rust.Terminals.Rust_Number;
 import com.eagle.tokens.AbstractToken;
+import com.eagle.tokens.SeparatedList;
 import com.eagle.tokens.TerminalToken;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.tokens.punctuation.PunctuationLeftBrace;
 import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightBrace;
@@ -874,7 +876,7 @@ public class Rust_Generator
 	public Rust_Statement newForEachStatement(ArrayList<String> names, Rust_Expression collection,
 			ArrayList<Rust_Statement> actions, AbstractToken source)
 	{
-		return com.eagle.programmar.Rust.Statements.Rust_ForEachStatement.generateForEach(names, collection, actions, source);
+		return Rust_ForEachStatement.generateForEach(names, collection, actions, source);
 	}
 
 	/** [(a, b), (c, d)]: by value, so a for loop binds the items themselves */
@@ -913,7 +915,7 @@ public class Rust_Generator
 		Rust_AsExpression as = new Rust_AsExpression();
 		as.expression = wrapExpression(var);
 		as.type = new com.eagle.programmar.Rust.Expressions.Rust_TypeExpression();
-		as.type.type = Rust_Type.transformFnPointerType(params, returns);
+		as.type.type = Rust_FnPointerType.generateFnPointerType(params, returns);
 		as.setTransformationSource(source);
 		return wrapExpression(as);
 	}
@@ -972,9 +974,26 @@ public class Rust_Generator
 	}
 
 	@Override
-	public Rust_Type newArrayType(Rust_Type elementType, AbstractToken source)
+	public Rust_Type newArrayType(Rust_Type element, AbstractToken source)
 	{
-		return Rust_Type.newArrayType(elementType);
+		// The strings in a constant array are &'static str, as in transformTypeArray
+		if (element.getWhich() instanceof Rust_TupleType)
+		{
+			Rust_TupleType tuple = (Rust_TupleType) element.getWhich();
+			for (int i = 0; i < tuple.elements.getPrimaryCount(); i++)
+			{
+				Rust_Type elementType = tuple.elements.getPrimaryElement(i);
+				if (elementType.getWhich() instanceof Rust_TypePrimitive
+						&& ((Rust_TypePrimitive) elementType.getWhich()).PRIMITIVE.getValue().equals("String"))
+				{
+					Rust_TypePrimitive prim = (Rust_TypePrimitive) elementType.getWhich();
+					prim.PRIMITIVE.setValue("str");
+					prim.typeStatic = new Rust_TypePrimitive.Rust_TypePrimitiveStatic();
+					prim.typeStatic.setPresent(true);
+				}
+			}
+		}
+		return Rust_Type.newArrayType(element);
 	}
 
 	@Override
@@ -989,5 +1008,96 @@ public class Rust_Generator
 			ArrayList<Rust_Expression> args, AbstractToken source)
 	{
 		return Rust_CallExpression.generateCall(function, args, source);
+	}
+
+	// ================ ModernGenerator, added on the shane branch, Dec 2026, for C#'s tuples ================
+
+	@Override
+	public Rust_Type newTupleType(ArrayList<Rust_Type> elements, AbstractToken source)
+	{
+		return Rust_TupleType.generateTupleType(elements);
+	}
+
+	@Override
+	public Rust_Type newFunctionPointerType(ArrayList<Rust_Type> params, Rust_Type returns, AbstractToken source)
+	{
+		return Rust_FnPointerType.generateFnPointerType(params, returns);
+	}
+
+	@Override
+	public Rust_Expression newTupleExpression(ArrayList<Rust_Expression> elements, AbstractToken source)
+	{
+		Rust_ParenthesizedExpression tuple = new Rust_ParenthesizedExpression();
+		tuple.leftParen = new PunctuationLeftParen();
+		tuple.expressions = new SeparatedList<Rust_Expression, PunctuationComma>();
+		for (int i = 0; i < elements.size(); i++)
+		{
+			if (i > 0) tuple.expressions.addSecondaryElement(new PunctuationComma());
+			tuple.expressions.addPrimaryElement(elements.get(i));
+		}
+		tuple.rightParen = new PunctuationRightParen();
+		tuple.setTransformationSource(source);
+		return wrapExpression(tuple);
+	}
+
+	/** for (a, b) in list.iter().copied(): slices of strings, numbers and fn pointers are all Copy */
+	@Override
+	public Rust_Statement newForEachElementStatement(ArrayList<String> names, Rust_Expression collection,
+			ArrayList<Rust_Statement> actions, AbstractToken source)
+	{
+		Rust_Expression items = Rust_MethodCall.generateMethodCall(
+				Rust_MethodCall.generateMethodCall(collection, "iter", source), "copied", source);
+		return Rust_ForEachStatement.generateForEach(names, items, actions, source);
+	}
+
+	@Override
+	public Rust_Expression newTrimSideFunction(Rust_Expression expr, boolean atStart, String chars,
+			AbstractToken source)
+	{
+		String side = atStart ? "trim_start" : "trim_end";
+		Rust_Expression trimmed;
+		if (chars == null)
+		{
+			trimmed = Rust_MethodCall.generateMethodCall(expr, side, source);
+		}
+		else
+		{
+			ArrayList<AbstractExpression> charExprs = new ArrayList<AbstractExpression>();
+			for (char ch : chars.toCharArray())
+			{
+				String text = (ch == '\'' || ch == '\\') ? "\\" + ch : String.valueOf(ch);
+				Rust_Character_Literal lit = Rust_Character_Literal.generateCharLiteral("'" + text + "'", source);
+				charExprs.add(wrapExpression(lit));
+			}
+			// One char is a pattern, and so is an array of them, &[' ', '.']
+			Rust_Expression pattern = (Rust_Expression) charExprs.get(0);
+			if (charExprs.size() > 1)
+			{
+				pattern = Rust_ExpressionArray.generateArray(charExprs, source);
+			}
+			trimmed = Rust_MethodCall.generateMethodCall(expr, side + "_matches", pattern, source);
+		}
+		return Rust_ToStringMethod.generateString(TypeEnum.STRING, trimmed, source);
+	}
+
+	@Override
+	public Rust_Expression newCompareOrdinal(Rust_Expression strA, Rust_Expression indexA, Rust_Expression strB,
+			Rust_Expression indexB, Rust_Expression length, AbstractToken source)
+	{
+		// strA[indexA..].chars().take(length).cmp(strB[indexB..].chars().take(length)) as i32
+		Rust_Type usize = Rust_Type.newPrimitiveType("usize");
+		Rust_Expression count = Rust_ParenthesizedExpression.generateParentheses(
+				Rust_AsExpression.generateAsExpr(length, usize, source), source);
+		Rust_Expression charsA = Rust_MethodCall.generateMethodCall(
+				newSubstringFunction(strA, indexA, SubstringSCEnum.FIRST_CHAR_IS_ZERO, SubstringECEnum.TO_END,
+						null, false, source), "chars", source);
+		Rust_Expression charsB = Rust_MethodCall.generateMethodCall(
+				newSubstringFunction(strB, indexB, SubstringSCEnum.FIRST_CHAR_IS_ZERO, SubstringECEnum.TO_END,
+						null, false, source), "chars", source);
+		Rust_Expression takeA = Rust_MethodCall.generateMethodCall(charsA, "take", count, source);
+		Rust_Expression takeB = Rust_MethodCall.generateMethodCall(charsB, "take", count, source);
+		Rust_Expression order = Rust_MethodCall.generateMethodCall(takeA, "cmp", takeB, source);
+		Rust_Expression asInt = Rust_AsExpression.generateAsExpr(order, Rust_Type.newPrimitiveType("i32"), source);
+		return Rust_ParenthesizedExpression.generateParentheses(asInt, source);
 	}
 }

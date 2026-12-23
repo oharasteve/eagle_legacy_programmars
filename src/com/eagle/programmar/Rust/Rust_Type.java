@@ -81,36 +81,6 @@ public class Rust_Type extends TokenChooser implements AbstractType
 		return type;
 	}
 
-	/** fn(i32) -> String: a pointer to a named function (Dec 2026) */
-	public @CHOICE static class Rust_TypeFnPointer extends TokenSequence
-	{
-		public @S(10) Rust_Keyword FN = new Rust_Keyword("fn");
-		public @S(20) @NOSPACE PunctuationLeftParen leftParen;
-		public @S(30) @NOSPACE @OPT SeparatedList<Rust_Type, PunctuationComma> params;
-		public @S(40) @NOSPACE PunctuationRightParen rightParen;
-		public @S(50) @OPT Rust_TypeImplFn.Rust_TypeImplFnReturns returns;
-	}
-
-	public static Rust_Type transformFnPointerType(java.util.ArrayList<Rust_Type> params, Rust_Type returns)
-	{
-		Rust_TypeFnPointer fn = new Rust_TypeFnPointer();
-		fn.leftParen = new PunctuationLeftParen();
-		fn.params = new SeparatedList<Rust_Type, PunctuationComma>();
-		fn.params.setPresent(!params.isEmpty());
-		for (int i = 0; i < params.size(); i++)
-		{
-			if (i > 0) fn.params.addSecondaryElement(new PunctuationComma());
-			fn.params.addPrimaryElement(params.get(i));
-		}
-		fn.rightParen = new PunctuationRightParen();
-		fn.returns = new Rust_TypeImplFn.Rust_TypeImplFnReturns();
-		fn.returns.setPresent(returns != null);
-		if (returns != null) fn.returns.type = returns;
-		Rust_Type type = new Rust_Type();
-		type.setWhich(fn);
-		return type;
-	}
-
 	public @CHOICE static class Rust_TypeArray extends TokenSequence
 	{
 		public @S(10) Rust_Punctuation ampersand = new Rust_Punctuation("&");
@@ -120,6 +90,10 @@ public class Rust_Type extends TokenChooser implements AbstractType
 		public @S(50) @NOSPACE Rust_Type subType;
 		public @S(60) @NOSPACE PunctuationRightBracket rightBracket;
 	}
+
+	// Added on the shane branch, Dec 2026: (T1, T2) and fn(T) -> R, for the generator
+	public @CHOICE Rust_TupleType XXtupleType;
+	public @CHOICE Rust_FnPointerType XXfnPointerType;
 
 //	public static class Rust_GenericType extends TokenSequence
 //	{

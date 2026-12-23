@@ -14,6 +14,7 @@ import com.eagle.programmar.CSharp.CSharp_Expression;
 import com.eagle.programmar.CSharp.CSharp_Generator;
 import com.eagle.programmar.CSharp.Terminals.CSharp_Number;
 import com.eagle.programmar.CSharp.Terminals.CSharp_PunctuationChoice;
+import com.eagle.programmar.CSharp.Values.CSharp_ValueText;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -48,8 +49,9 @@ public class CSharp_AdditiveExpression extends PrecedenceOperator
 
 		if (leftValue.isString() || rightValue.isString())
 		{
-			String leftStr = leftValue.forceStringValue();
-			String rightStr = rightValue.forceStringValue();
+			// Changed on the shane branch, Dec 2026: True, False and doubles as C# prints them
+			String leftStr = CSharp_ValueText.toText(leftValue);
+			String rightStr = CSharp_ValueText.toText(rightValue);
 			switch (oper)
 			{
 			case "+":
@@ -58,6 +60,13 @@ public class CSharp_AdditiveExpression extends PrecedenceOperator
 			default:
 				throw new RuntimeException("Unexpected concatenation operator: " + oper);
 			}
+		}
+		else if (leftValue.isDouble() || rightValue.isDouble())
+		{
+			// Added on the shane branch, Dec 2026: a double on either side makes it double arithmetic
+			double leftDbl = leftValue.forceDoubleValue();
+			double rightDbl = rightValue.forceDoubleValue();
+			interpreter.pushDouble(oper.equals("+") ? leftDbl + rightDbl : leftDbl - rightDbl);
 		}
 		else
 		{
