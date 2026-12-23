@@ -38,6 +38,7 @@ import com.eagle.programmar.Rust.Expressions.Rust_AsExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_AssignmentExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_BitwiseExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_BuiltIn;
+import com.eagle.programmar.Rust.Expressions.Rust_CallExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_ClassCreationExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_ExpressionArray;
 import com.eagle.programmar.Rust.Expressions.Rust_FunctionCall;
@@ -951,5 +952,42 @@ public class Rust_Generator
 			value = newStringFunction(TypeEnum.STRING, value, source);
 		}
 		return newDataDeclaration(StaticEnum.NONE, name, null, type, value, source);
+	}
+
+	// Added on the shane branch, Dec 2026, for Java as a source language
+
+	@Override
+	public Rust_Expression newStripFunction(Rust_Expression expr, boolean leading, boolean trailing,
+			AbstractToken source)
+	{
+		// An owned String, as Java's strip gives a new String
+		String which = leading ? (trailing ? "trim" : "trim_start") : "trim_end";
+		return Rust_ToStringMethod.generateString(TypeEnum.STRING, Rust_TrimMethod.generateTrim(expr, which, source), null);
+	}
+
+	@Override
+	public Rust_Expression newArrayLength(Rust_Expression expr, AbstractToken source)
+	{
+		return newLengthFunction(expr, source);
+	}
+
+	@Override
+	public Rust_Type newArrayType(Rust_Type elementType, AbstractToken source)
+	{
+		return Rust_Type.newArrayType(elementType);
+	}
+
+	@Override
+	public Rust_Expression newArrayElement(String name, Rust_Expression index, AbstractToken source)
+	{
+		Rust_Expression varExpr = newVariableExpression(name, SubscriptEnum.FIRST_IS_ZERO, null, source);
+		return Rust_SubscriptExpression.generateElement(varExpr, index, source);
+	}
+
+	@Override
+	public Rust_Expression newFunctionValueCall(Rust_Expression function, String methodName,
+			ArrayList<Rust_Expression> args, AbstractToken source)
+	{
+		return Rust_CallExpression.generateCall(function, args, source);
 	}
 }

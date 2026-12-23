@@ -190,12 +190,7 @@ public class Rust_AdditiveExpression extends PrecedenceOperator
 		}
 		else if (rightWhich instanceof Rust_ToStringMethod || rightWhich instanceof Rust_FunctionCall)
 		{
-			// A call gives a String; a String takes only a &str on the right (calls: Dec 2026)
-			add.right = Rust_BorrowExpression.generateBorrow(add.right, add.right);
-		}
-		else if (rightWhich instanceof Rust_FunctionCall)
-		{
-			// Added on the shane branch, Dec 2026: f(x) + g(y), each returning a String
+			// Shane branch, Dec 2026: a function's String result is borrowed too, a + &f(x)
 			add.right = Rust_BorrowExpression.generateBorrow(add.right, add.right);
 		}
 		else if (rightWhich instanceof Rust_Number)

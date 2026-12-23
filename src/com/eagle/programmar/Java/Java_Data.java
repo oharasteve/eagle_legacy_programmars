@@ -10,6 +10,7 @@ import com.eagle.generate.StaticEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
+import com.eagle.programmar.Generate.ModernGenerator;
 import com.eagle.programmar.Java.Symbols.Java_Variable_Definition;
 import com.eagle.programmar.Java.Terminals.Java_Comment;
 import com.eagle.programmar.Java.Terminals.Java_KeywordChoice;
@@ -90,6 +91,22 @@ public class Java_Data extends TokenSequence
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
 		ArrayList<AbstractStatement> result = new ArrayList<AbstractStatement>();
+
+		// Shane branch, Dec 2026: a variable that holds method values (DigitFunc[] f = {A::b})
+		// takes the type the target infers for its initial value
+		if (jtype.elementType().isFunctionalInterface())
+		{
+			ModernGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> mg =
+					ModernGenerator.of(generator, "a variable holding a method value");
+			if (initialValue == null || !initialValue.isPresent() || (moreIds != null && moreIds.size() > 0))
+			{
+				throw new RuntimeException("A method value variable needs one name and an initial value: " + this);
+			}
+			AbstractExpression initial = transformer.transformExpression(generator, initialValue.expression);
+			result.add(mg.newFunctionValueDeclaration(id.getValue(), initial, this));
+			return result;
+		}
+
 		AbstractType newType = Java_Type.findType(generator, jtype);
 
 		String name = id.getValue();

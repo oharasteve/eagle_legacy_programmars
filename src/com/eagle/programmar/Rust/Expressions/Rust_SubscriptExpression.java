@@ -146,6 +146,21 @@ public class Rust_SubscriptExpression extends PrecedenceOperator
 		throw new RuntimeException("Unable to handle " + expr);
 	}
 	
+	// Added on the shane branch, Dec 2026: an element of an array of numbers, arrays or functions,
+	// used as it is (they are all Copy): no borrow, no to_string()
+	public static Rust_Expression generateElement(Rust_Expression theExpr, Rust_Expression index,
+			AbstractToken source)
+	{
+		Rust_SubscriptExpression subscr = new Rust_SubscriptExpression();
+		subscr.expr = theExpr;
+		subscr.leftBracket = new PunctuationLeftBracket();
+		subscr.rightBracket = new PunctuationRightBracket();
+		subscr.subscrExpr = Rust_RangeExpression.generateSubscript(theExpr,
+				index, SubstringSCEnum.FIRST_CHAR_IS_ZERO, SubstringECEnum.JUST_ONE, null, false, source);
+		subscr.setTransformationSource(source);
+		return Rust_Generator.wrapExpression(subscr);
+	}
+
 	public static Rust_Expression generateSubscriptExpression(Rust_Expression theExpr,
 			Rust_Expression sc, SubstringSCEnum whichSC, SubstringECEnum whichEC,
 			Rust_Expression ecOrnc, boolean ncMightBeTooBig, AbstractToken source)

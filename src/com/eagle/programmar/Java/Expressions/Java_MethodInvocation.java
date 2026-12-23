@@ -44,7 +44,6 @@ public class Java_MethodInvocation extends PrimaryOperator
 	@Override
 	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
 	{
-		Eagle_Statement_Result result = Eagle_Statement_Result.NORMAL;
 		AbstractToken token = methodName.firstId.getWhich();
 		if (token instanceof Java_Identifier_Reference)
 		{
@@ -55,74 +54,86 @@ public class Java_MethodInvocation extends PrimaryOperator
 			{
 				throw new RuntimeException("Unable to find a method named " + name);
 			}
-
-			Java_Method meth = (Java_Method) fn;
-			Java_ParameterList parameters = null;
-			AbstractToken which = meth.typeAndName.getWhich();
-			if (which instanceof Java_MethodType)
-			{
-				Java_MethodType methodType = (Java_MethodType) which;
-				parameters = methodType.parameters;
-			}
-
-			// Make sure the function args match up
-			int argCount = 0;
-			if (argList != null)
-			{
-				if (argList.arg != null && argList.arg.getWhich() != null) argCount = 1;
-				if (argList.moreArgs != null && argList.moreArgs.isPresent()) argCount += argList.moreArgs.size();
-			}
-
-			int paramCount = parameters.params.getPrimaryCount();
-			if (argCount != paramCount)
-			{
-				throw new RuntimeException(
-						"Method " + name + " expects #args = " + paramCount + ", but was given " + argCount);
-			}
-
-			interpreter.callingFunction(name, meth);
-
-			// Now assign all the parameters
-			ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
-			if (argCount > 0)
-			{
-				Java_Expression expr = argList.arg;
-				for (int i = 0; i < argCount; i++)
-				{
-					if (i > 0)
-					{
-						expr = argList.moreArgs._elements.get(i - 1).arg;
-					}
-					Java_MethodParameter param = parameters.params.getPrimaryElement(i);
-					EagleValue val = interpreter.getEagleValue(expr);
-					interpreter.setSymbol(param.id, param.id.getValue(), val);
-					argTypes.add(val.getType());
-				}
-			}
-
-			// Prepare to evaluate the method
-			long startTime = System.nanoTime();
-
-			// And transfer control to the method
-			AbstractToken body = meth.body.getWhich();
-			if (body instanceof Java_MethodImplementation)
-			{
-				Java_MethodImplementation impl = (Java_MethodImplementation) body;
-				result = interpreter.tryToInterpret(impl.block);
-			}
-
-			// The result was already put on the runtime stack
-			long elapsedTime = System.nanoTime() - startTime;
-			meth._callMetrics.addCallFrom(this, elapsedTime);
-			meth._argumentsMetrics.calledWith(argTypes);
-
-			// Now remove all those parameters
-			interpreter.completedFunction(name, meth);
+			return callMethod(interpreter, name, (Java_Method) fn, argList, this);
 		}
-		else
+		throw new RuntimeException("Unable to call method " + methodName);
+	}
+
+	// Shane branch, Dec 2026: split out of interpretStatement, so that a method reached
+	// through a method value (Class::method) is called the same way. The arguments are now
+	// evaluated in the caller's scope, before the callee's parameters exist, as Java does.
+	public static Eagle_Statement_Result callMethod(EagleInterpreter interpreter, String name,
+			Java_Method meth, Java_ArgumentList argList, AbstractToken callSite)
+	{
+		Eagle_Statement_Result result = Eagle_Statement_Result.NORMAL;
+		Java_ParameterList parameters = null;
+		AbstractToken which = meth.typeAndName.getWhich();
+		if (which instanceof Java_MethodType)
 		{
-			throw new RuntimeException("Unable to call method " + methodName);
+			Java_MethodType methodType = (Java_MethodType) which;
+			parameters = methodType.parameters;
 		}
+
+		// Make sure the function args match up
+		int argCount = 0;
+		if (argList != null)
+		{
+			if (argList.arg != null && argList.arg.getWhich() != null) argCount = 1;
+			if (argList.moreArgs != null && argList.moreArgs.isPresent()) argCount += argList.moreArgs.size();
+		}
+
+		int paramCount = (parameters.params == null) ? 0 : parameters.params.getPrimaryCount();
+		if (argCount != paramCount)
+		{
+			throw new RuntimeException(
+					"Method " + name + " expects #args = " + paramCount + ", but was given " + argCount);
+		}
+
+		// Evaluate all the arguments first
+		ArrayList<EagleValue> argValues = new ArrayList<EagleValue>();
+		ArrayList<TypeEnum> argTypes = new ArrayList<TypeEnum>();
+		if (argCount > 0)
+		{
+			Java_Expression expr = argList.arg;
+			for (int i = 0; i < argCount; i++)
+			{
+				if (i > 0)
+				{
+					expr = argList.moreArgs._elements.get(i - 1).arg;
+				}
+				EagleValue val = interpreter.getEagleValue(expr);
+				argValues.add(val);
+				argTypes.add(val.getType());
+			}
+		}
+
+		interpreter.callingFunction(name, meth);
+
+		// Now assign all the parameters
+		for (int i = 0; i < argCount; i++)
+		{
+			Java_MethodParameter param = parameters.params.getPrimaryElement(i);
+			interpreter.setSymbol(param.id, param.id.getValue(), argValues.get(i));
+		}
+
+		// Prepare to evaluate the method
+		long startTime = System.nanoTime();
+
+		// And transfer control to the method
+		AbstractToken body = meth.body.getWhich();
+		if (body instanceof Java_MethodImplementation)
+		{
+			Java_MethodImplementation impl = (Java_MethodImplementation) body;
+			result = interpreter.tryToInterpret(impl.block);
+		}
+
+		// The result was already put on the runtime stack
+		long elapsedTime = System.nanoTime() - startTime;
+		meth._callMetrics.addCallFrom(callSite, elapsedTime);
+		meth._argumentsMetrics.calledWith(argTypes);
+
+		// Now remove all those parameters
+		interpreter.completedFunction(name, meth);
 		return result;
 	}
 

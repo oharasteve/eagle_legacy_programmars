@@ -3,6 +3,7 @@
 
 package com.eagle.programmar.Java.Terminals;
 
+import com.eagle.interpret.EagleInterpreter;
 import com.eagle.programmar.Java.Java_Expression;
 import com.eagle.programmar.Java.Java_Generator;
 import com.eagle.tokens.AbstractToken;
@@ -13,6 +14,14 @@ public class Java_Literal extends TerminalLiteralToken
 	public Java_Literal()
 	{
 		super("\"", true, '\\', false, false);
+	}
+
+	// Shane branch, Dec 2026: the running value of "a\tb" has a tab in it, as in Java
+	@Override
+	public void interpret(EagleInterpreter interpreter)
+	{
+		String text = getValue();
+		interpreter.pushStr(text.substring(1, text.length() - 1).translateEscapes());
 	}
 
 	public static Java_Literal generateLiteral(String value, AbstractToken source)

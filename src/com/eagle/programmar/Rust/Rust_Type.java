@@ -224,4 +224,23 @@ public class Rust_Type extends TokenChooser implements AbstractType
 		newType.setWhich(array);
 		return newType;
 	}
+
+	// Added on the shane branch, Dec 2026: &'static [T] for any element type, arrays of arrays too
+	public static Rust_Type newArrayType(Rust_Type elementType)
+	{
+		if (elementType.getWhich() instanceof Rust_TypePrimitive
+				&& ((Rust_TypePrimitive) elementType.getWhich()).PRIMITIVE.getValue().equals("String"))
+		{
+			return transformTypeArray(TypeEnum.STRING);
+		}
+
+		Rust_TypeArray array = new Rust_TypeArray();
+		array.leftBracket = new PunctuationLeftBracket();
+		array.rightBracket = new PunctuationRightBracket();
+		array.subType = elementType;
+
+		Rust_Type newType = new Rust_Type();
+		newType.setWhich(array);
+		return newType;
+	}
 }

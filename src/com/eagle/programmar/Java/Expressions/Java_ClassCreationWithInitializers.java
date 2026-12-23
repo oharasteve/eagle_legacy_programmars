@@ -47,17 +47,21 @@ public class Java_ClassCreationWithInitializers extends PrimaryOperator
 	{
 		EagleArray array = new EagleArray();
 
-		if (valueList.arg.isPresent())
+		// Shane branch, Dec 2026: new int[] {} is an empty array
+		if (valueList != null && valueList.isPresent())
 		{
-			Java_Expression expr = valueList.arg;
-			array.addValue(interpreter.getEagleValue(expr));
-		}
-
-		if (valueList.moreArgs.isPresent())
-		{
-			for (Java_MoreArguments more : valueList.moreArgs._elements)
+			if (valueList.arg.isPresent())
 			{
-				array.addValue(interpreter.getEagleValue(more.arg));
+				Java_Expression expr = valueList.arg;
+				array.addValue(interpreter.getEagleValue(expr));
+			}
+
+			if (valueList.moreArgs != null && valueList.moreArgs.isPresent())
+			{
+				for (Java_MoreArguments more : valueList.moreArgs._elements)
+				{
+					array.addValue(interpreter.getEagleValue(more.arg));
+				}
 			}
 		}
 

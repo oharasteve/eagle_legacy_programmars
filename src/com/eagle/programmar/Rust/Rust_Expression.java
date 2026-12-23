@@ -9,6 +9,7 @@ import com.eagle.programmar.Rust.Expressions.Rust_AssignmentExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_BitwiseExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_BorrowExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_BuiltIn;
+import com.eagle.programmar.Rust.Expressions.Rust_CallExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_CastExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_ClassCreationExpression;
 import com.eagle.programmar.Rust.Expressions.Rust_ExpressionArray;
@@ -112,6 +113,7 @@ public class Rust_Expression extends PrecedenceChooser implements AbstractExpres
 	// Binary expressions
 
 	public @P(1000) Rust_SubscriptExpression subscriptExpression;
+	public @P(1005) Rust_CallExpression callExpression;
 	public @P(1010) Rust_LenMethod lenMethod;
 	public @P(1020) Rust_PowMethod powMethod;
 	public @P(1030) Rust_RevMethod revMethod;

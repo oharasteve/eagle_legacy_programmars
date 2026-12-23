@@ -5,6 +5,9 @@ package com.eagle.programmar.Java;
 
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.TypeEnum;
+import com.eagle.programmar.Generate.ModernGenerator;
+import com.eagle.programmar.Java.Java_Class.Java_ClassElement;
+import com.eagle.programmar.Java.Java_Program.Java_ClassOrEnum;
 import com.eagle.programmar.Java.Symbols.Java_Identifier_Reference;
 import com.eagle.programmar.Java.Terminals.Java_Comment;
 import com.eagle.programmar.Java.Terminals.Java_KeywordChoice;
@@ -22,6 +25,7 @@ import com.eagle.tokens.punctuation.PunctuationComma;
 import com.eagle.tokens.punctuation.PunctuationLeftBracket;
 import com.eagle.tokens.punctuation.PunctuationPeriod;
 import com.eagle.tokens.punctuation.PunctuationRightBracket;
+import com.eagle.tokens.punctuation.PunctuationSemicolon;
 
 public class Java_Type extends TokenSequence implements AbstractType
 {
@@ -190,6 +194,14 @@ public class Java_Type extends TokenSequence implements AbstractType
 		TypeEnum newType;
 		if (type.arrayTypes != null && type.arrayTypes.size() > 0)
 		{
+			// Shane branch, Dec 2026: an array of anything but String, or an array of arrays,
+			// is an array of its own element type
+			Java_Type elementType = type.elementType();
+			if (type.arrayTypes.size() > 1 || !elementType.isPrimitive("String"))
+			{
+				return ModernGenerator.of(generator, "an array of " + elementType.typeName.getWhich())
+						.newArrayType(findType(generator, elementType), type);
+			}
 			newType = TypeEnum.ARRAY;
 		}
 		else
@@ -219,5 +231,116 @@ public class Java_Type extends TokenSequence implements AbstractType
 		}
 
 		return generator.transformType(newType, null, null);
+	}
+
+	// Added on the shane branch, Dec 2026: what arrays of other types and functional interfaces need
+
+	public boolean isPrimitive(String name)
+	{
+		return typeName.getWhich() instanceof Java_KeywordChoice
+				&& ((Java_KeywordChoice) typeName.getWhich()).getValue().equals(name);
+	}
+
+	// The type of one element: int for int[], String[] for String[][]
+	public Java_Type elementType()
+	{
+		Java_Type element = new Java_Type();
+		element.setParent(this);
+		element.typeName = typeName;
+		element.genericType = genericType;
+		if (arrayTypes != null && arrayTypes.size() > 1)
+		{
+			element.arrayTypes = new TokenList<Java_ArrayType>();
+			element.arrayTypes.setPresent(true);
+			for (int i = 1; i < arrayTypes.size(); i++)
+			{
+				element.arrayTypes.addToken(arrayTypes._elements.get(i));
+			}
+		}
+		return element;
+	}
+
+	public static Java_Type newArrayType(Java_Type elementType)
+	{
+		Java_ArrayType array = new Java_ArrayType();
+		array.leftBracket = new PunctuationLeftBracket();
+		array.rightBracket = new PunctuationRightBracket();
+
+		Java_Type newType = new Java_Type();
+		newType.typeName = elementType.typeName;
+		newType.genericType = elementType.genericType;
+		newType.arrayTypes = new TokenList<Java_ArrayType>();
+		newType.arrayTypes.setPresent(true);
+		newType.arrayTypes.addToken(array);
+		if (elementType.arrayTypes != null)
+		{
+			for (Java_ArrayType more : elementType.arrayTypes._elements)
+			{
+				newType.arrayTypes.addToken(more);
+			}
+		}
+		return newType;
+	}
+
+	// The functional interfaces of java.util.function that a method reference can be
+	private static final java.util.Set<String> FUNCTIONAL = java.util.Set.of(
+			"Function", "BiFunction", "UnaryOperator", "BinaryOperator", "Supplier", "Consumer",
+			"BiConsumer", "Predicate", "BiPredicate", "IntFunction", "IntUnaryOperator",
+			"IntBinaryOperator", "IntPredicate", "IntSupplier", "IntConsumer", "ToIntFunction",
+			"Runnable");
+
+	// True for a functional interface (or an array of them): one of java.util.function, or an
+	// interface of this program with exactly one method and no body
+	public boolean isFunctionalInterface()
+	{
+		if (!(typeName.getWhich() instanceof Java_IdList)) return false;
+		String name = ((Java_IdList) typeName.getWhich()).typeName.getValue();
+		if (FUNCTIONAL.contains(name)) return true;
+
+		AbstractToken top = this;
+		while (top.getParent() != null)
+		{
+			top = top.getParent();
+		}
+		if (!(top instanceof Java_Program)) return false;
+
+		Java_Class intf = null;
+		for (Java_ClassOrEnum classOrEnum : ((Java_Program) top).classOrEnumList._elements)
+		{
+			if (intf == null && classOrEnum.getWhich() instanceof Java_Class)
+			{
+				intf = findInterface((Java_Class) classOrEnum.getWhich(), name);
+			}
+		}
+		if (intf == null) return false;
+
+		int abstractMethods = 0;
+		for (Java_ClassElement element : intf.elements._elements)
+		{
+			if (element.getWhich() instanceof Java_Method)
+			{
+				Java_Method meth = (Java_Method) element.getWhich();
+				if (meth.body.getWhich() instanceof PunctuationSemicolon) abstractMethods++;
+			}
+		}
+		return abstractMethods == 1;
+	}
+
+	private static Java_Class findInterface(Java_Class cls, String name)
+	{
+		if (cls.classOrInterface.getValue().equals("interface") && cls.className.getValue().equals(name))
+		{
+			return cls;
+		}
+		for (Java_ClassElement element : cls.elements._elements)
+		{
+			if (element.getWhich() instanceof Java_Statement
+					&& ((Java_Statement) element.getWhich()).getWhich() instanceof Java_Class)
+			{
+				Java_Class found = findInterface((Java_Class) ((Java_Statement) element.getWhich()).getWhich(), name);
+				if (found != null) return found;
+			}
+		}
+		return null;
 	}
 }

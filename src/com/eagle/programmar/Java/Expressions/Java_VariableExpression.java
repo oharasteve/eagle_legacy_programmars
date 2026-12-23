@@ -12,13 +12,18 @@ import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
+import com.eagle.programmar.Generate.ModernGenerator;
+import com.eagle.programmar.Java.Java_Data;
 import com.eagle.programmar.Java.Java_Expression;
 import com.eagle.programmar.Java.Java_Generator;
+import com.eagle.programmar.Java.Java_ParameterList.Java_MethodParameter;
 import com.eagle.programmar.Java.Java_Subscript;
+import com.eagle.programmar.Java.Java_Type;
 import com.eagle.programmar.Java.Java_Variable;
 import com.eagle.programmar.Java.Symbols.Java_Identifier_Reference;
 import com.eagle.programmar.Java.Terminals.Java_Number;
 import com.eagle.tokens.AbstractToken;
+import com.eagle.tokens.DefinitionInterface;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -48,6 +53,10 @@ public class Java_VariableExpression extends PrimaryOperator
 		AbstractExpression subscript = null;
 		if (variable.subscript != null && variable.subscript.size() > 0)
 		{
+			if (variable.subscript.size() > 1)
+			{
+				throw new RuntimeException("Please make " + this + " with more than one subscript transformable");
+			}
 			Java_Subscript first = variable.subscript.first();
 			subscript = transformer.transformExpression(generator, first.expr);
 		}
@@ -57,8 +66,33 @@ public class Java_VariableExpression extends PrimaryOperator
 			throw new RuntimeException("Cannot handle variable: " + which);
 		}
 		Java_Identifier_Reference id = (Java_Identifier_Reference) which;
+
+		// Shane branch, Dec 2026: an element of an array of numbers, arrays or method values
+		if (subscript != null)
+		{
+			Java_Type type = declaredType(id);
+			if (type != null && type.arrayTypes != null
+					&& (type.arrayTypes.size() > 1 || !type.isPrimitive("String")))
+			{
+				return ModernGenerator.of(generator, "an element of an array of " + type.typeName.getWhich())
+						.newArrayElement(id.getValue(), subscript, this);
+			}
+		}
 		return generator.newVariableExpression(id.getValue(),
 				SubscriptEnum.FIRST_IS_ZERO, subscript, this);
+	}
+
+	// Added on the shane branch, Dec 2026: the type a variable was declared with, if it can be found
+	public static Java_Type declaredType(Java_Identifier_Reference id)
+	{
+		DefinitionInterface def = id.searchForDefinition();
+		if (!(def instanceof AbstractToken)) return null;
+		for (AbstractToken parent = (AbstractToken) def; parent != null; parent = parent.getParent())
+		{
+			if (parent instanceof Java_Data) return ((Java_Data) parent).jtype;
+			if (parent instanceof Java_MethodParameter) return ((Java_MethodParameter) parent).jtype;
+		}
+		return null;
 	}
 
 	public static Java_Expression generateVariableExpression(String name, SubscriptEnum offset,

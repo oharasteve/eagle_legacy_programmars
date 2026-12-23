@@ -47,6 +47,33 @@ public class Java_RelationalExpression extends PrecedenceOperator
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
 
+		// Shane branch, Dec 2026: 1.5 < 1.7 compares the doubles, not their integer parts
+		if (leftValue.getType() == TypeEnum.DOUBLE || rightValue.getType() == TypeEnum.DOUBLE)
+		{
+			int cmp = Double.compare(leftValue.forceDoubleValue(), rightValue.forceDoubleValue());
+			switch (oper)
+			{
+			case "==":
+				interpreter.pushBool(leftValue.forceDoubleValue() == rightValue.forceDoubleValue());
+				return;
+			case "!=":
+				interpreter.pushBool(leftValue.forceDoubleValue() != rightValue.forceDoubleValue());
+				return;
+			case "<":
+				interpreter.pushBool(cmp < 0);
+				return;
+			case "<=":
+				interpreter.pushBool(cmp <= 0);
+				return;
+			case ">":
+				interpreter.pushBool(cmp > 0);
+				return;
+			case ">=":
+				interpreter.pushBool(cmp >= 0);
+				return;
+			}
+		}
+
 		int leftInt = leftValue.forceIntegerValue();
 		int rightInt = rightValue.forceIntegerValue();
 		switch (oper)
