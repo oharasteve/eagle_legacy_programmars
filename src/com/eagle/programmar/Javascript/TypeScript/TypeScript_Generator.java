@@ -291,6 +291,7 @@ public class TypeScript_Generator
 	public void doneMethod()
 	{
 		if (_currentClass != null) _currentClass.generateMethod(_currentFunction);
+		_constructing = false;
 		_currentFunction = _previousFunction;
 		_previousFunction = null;
 	}
@@ -302,13 +303,14 @@ public class TypeScript_Generator
 
 		if (_currentFunction != null)
 		{
+			if (_constructing && _ownFieldSets.containsKey(stmt)) _setByConstructor.add(_ownFieldSets.get(stmt));
 			// The function body is already a block: take the statements out of a block given whole
 			if (stmt.getWhich() instanceof Javascript_StatementBlock)
 			{
 				Javascript_StatementBlock block = (Javascript_StatementBlock) stmt.getWhich();
 				for (Javascript_Statement inner : block.generatedStatements())
 				{
-					_currentFunction.addStatement(inner);
+					addStatement(inner, source);
 				}
 				return;
 			}
@@ -1146,6 +1148,9 @@ public class TypeScript_Generator
 
 	private ArrayList<AbstractToken> _classes = new ArrayList<AbstractToken>();
 	private Javascript_Class _currentClass = null;
+	private boolean _constructing = false;
+	private final java.util.IdentityHashMap<Javascript_Statement, String> _ownFieldSets = new java.util.IdentityHashMap<Javascript_Statement, String>(); // this.name = value
+	private final HashSet<String> _setByConstructor = new HashSet<String>();
 	private boolean _haveCompareNumbers = false;
 	private final SupportLibrary _library = TS_Support.newLibrary();
 	private final StringBuilder _globals = new StringBuilder();
@@ -1417,11 +1422,14 @@ public class TypeScript_Generator
 	public void addConstructor(AbstractToken source)
 	{
 		addMethod(TS_Type.newPrimitiveType("void"), "constructor", source);
+		_constructing = true;
 	}
 
 	@Override
 	public void doneClass()
 	{
+		_currentClass.generateAssignedLater(_setByConstructor);
+		_setByConstructor.clear();
 		_currentClass = null;
 	}
 
@@ -1446,7 +1454,9 @@ public class TypeScript_Generator
 	@Override
 	public Javascript_Statement newFieldSet(Javascript_Expression object, String field, Javascript_Expression value, AbstractToken source)
 	{
-		return assign(newFieldGet(object, field, source), value, source);
+		Javascript_Statement set = assign(newFieldGet(object, field, source), value, source);
+		if (object.getWhich() instanceof Javascript_BuiltInVar) _ownFieldSets.put(set, field);
+		return set;
 	}
 
 	@Override

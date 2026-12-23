@@ -141,7 +141,7 @@ public class Javascript_Class extends TokenSequence implements EagleRunnable
 		public @S(10) @OPT Javascript_Keyword STATIC = new Javascript_Keyword("static");
 		public @S(15) @OPT Javascript_KeywordChoice READONLY = new Javascript_KeywordChoice("readonly", "accessor");
 		public @S(20) @NEWLINE Javascript_MemberName name;
-		public @S(30) @OPT Javascript_PunctuationChoice optional = new Javascript_PunctuationChoice("?", "!");
+		public @S(30) @OPT @NOSPACE Javascript_PunctuationChoice optional = new Javascript_PunctuationChoice("?", "!");
 		public @S(40) @OPT TS_TypeAnnotation tsType;
 		public @S(50) @OPT Javascript_FieldValue value;
 		public @S(60) @OPT @NOSPACE PunctuationSemicolon semicolon;
@@ -200,6 +200,20 @@ public class Javascript_Class extends TokenSequence implements EagleRunnable
 		Javascript_MemberName member = new Javascript_MemberName();
 		member.setWhich(id);
 		return member;
+	}
+
+	/** name!: string; for each field that the constructor does not plainly set, so that the compiler takes our word for it */
+	public void generateAssignedLater(java.util.Set<String> setByConstructor)
+	{
+		if (elements._elements == null) return;
+		for (Javascript_ClassElement element : elements._elements)
+		{
+			if (!(element.getWhich() instanceof Javascript_ClassField)) continue;
+			Javascript_ClassField field = (Javascript_ClassField) element.getWhich();
+			if (setByConstructor.contains(((Javascript_Function_Definition) field.name.getWhich()).getValue())) continue;
+			field.optional.setValue("!");
+			field.optional.setPresent(true);
+		}
 	}
 
 	public void generateField(String fieldName, TS_Type type)
