@@ -14,11 +14,13 @@ import com.eagle.programmar.Python.Python_Argument_List;
 import com.eagle.programmar.Python.Python_Expression;
 import com.eagle.programmar.Python.Python_Generator;
 import com.eagle.programmar.Python.Python_Params.Python_Parameter;
+import com.eagle.programmar.Python.Python_Program;
 import com.eagle.programmar.Python.Python_Syntax.Python_Multiline_Syntax;
 import com.eagle.programmar.Python.Python_Variable;
 import com.eagle.programmar.Python.Statements.Python_Function;
 import com.eagle.programmar.Python.Symbols.Python_Identifier_Reference;
 import com.eagle.programmar.Python.Symbols.Python_Variable_Definition;
+import com.eagle.programmar.Python.Values.Python_FunctionValue;
 import com.eagle.tokens.AbstractFunction;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
@@ -52,8 +54,22 @@ public class Python_Function_Call extends PrimaryOperator
 			name = id.getValue();
 		}
 
-		// Look up the function in our function list
-		AbstractFunction fn = interpreter.findFunction(name);
+		// Added on the shane branch, Dec 2026: a variable holding a function, like func(i)
+		AbstractFunction fn = null;
+		EagleValue bound = Python_Variable.find(interpreter, name);
+		if (bound instanceof Python_FunctionValue)
+		{
+			fn = ((Python_FunctionValue) bound).getFunction();
+		}
+		else if (bound != null)
+		{
+			throw new RuntimeException("TypeError: '" + bound.getType() + "' object is not callable: " + name);
+		}
+		else
+		{
+			// Look up the function in our function list
+			fn = interpreter.findFunction(name);
+		}
 		if (fn == null)
 		{
 			throw new RuntimeException("Unable to find a function named " + name);
@@ -81,6 +97,14 @@ public class Python_Function_Call extends PrimaryOperator
 					"Function " + name + " expects #args = " + paramCount + ", but was given " + argCount);
 		}
 
+		// Added on the shane branch, Dec 2026: the arguments are evaluated where the call is,
+		// before the function's own parameters exist
+		ArrayList<EagleValue> argValues = new ArrayList<EagleValue>();
+		for (int i = 0; i < argCount; i++)
+		{
+			argValues.add(interpreter.getEagleValue(argList.getPrimaryElement(i)));
+		}
+
 		interpreter.callingFunction(name, func.header);
 
 		// Now assign all the parameters
@@ -90,7 +114,6 @@ public class Python_Function_Call extends PrimaryOperator
 			Python_Parameter param = func.header.params.params.param;
 			for (int i = 0; i < argCount; i++)
 			{
-				Python_Expression expr = argList.getPrimaryElement(i);
 				if (i > 0)
 				{
 					param = func.header.params.params.moreParams._elements.get(i - 1).param;
@@ -98,7 +121,7 @@ public class Python_Function_Call extends PrimaryOperator
 				if (param.getWhich() instanceof Python_Variable_Definition)
 				{
 					Python_Variable_Definition def = (Python_Variable_Definition) param.getWhich();
-					EagleValue val = interpreter.getEagleValue(expr);
+					EagleValue val = argValues.get(i);
 					interpreter.setSymbol(def, def.getValue(), val);
 					argTypes.add(val.getType());
 				}
@@ -140,6 +163,10 @@ public class Python_Function_Call extends PrimaryOperator
 			args.add(newArg);
 		}
 
+		if (Python_Program.findFunction(this, name) != null)
+		{
+			name = Python_Function.targetName(generator, name);
+		}
 		AbstractVariable var = generator.newVariable(name);
 		return generator.newMethodInvocation(var, args, types, id);
 	}

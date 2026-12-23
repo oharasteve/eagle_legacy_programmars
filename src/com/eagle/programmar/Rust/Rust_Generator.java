@@ -937,4 +937,19 @@ public class Rust_Generator
 		Rust_Expression fract = Rust_MethodCall.generateMethodCall(asDouble, "fract", new ArrayList<Rust_Expression>(), source);
 		return Rust_RelationalExpression.generateRelational(null, fract, RelationalEnum.EQUALS, newNumberExpression("0.0", source), source);
 	}
+
+	// ================ ModernGenerator, Dec 2026, for Python as a source ================
+
+	/** let mut rom : String = rom.to_string(); Rust parameters cannot be assigned */
+	@Override
+	public Rust_Statement newParameterCopy(String name, Rust_Type type, AbstractToken source)
+	{
+		Rust_Expression value = newVariableExpression(name, SubscriptEnum.FIRST_IS_ZERO, null, source);
+		if (type.getWhich() instanceof Rust_Type.Rust_TypePrimitive &&
+				((Rust_Type.Rust_TypePrimitive) type.getWhich()).PRIMITIVE.getValue().equals("String"))
+		{
+			value = newStringFunction(TypeEnum.STRING, value, source);
+		}
+		return newDataDeclaration(StaticEnum.NONE, name, null, type, value, source);
+	}
 }

@@ -87,6 +87,15 @@ public interface ModernGenerator<Stmt extends AbstractStatement, Expr extends Ab
 		throw noWord("testing a number for a whole value");
 	}
 
+	// Added on the shane branch, Dec 2026, for Python as a source language
+
+	/** let mut x = x: a parameter the body assigns to, as a local of its own where the target's
+	 * parameters cannot be assigned; null where they can. */
+	default Stmt newParameterCopy(String name, Type type, AbstractToken source)
+	{
+		return null;
+	}
+
 	private RuntimeException noWord(String construct)
 	{
 		return new RuntimeException("The " + getClass().getSimpleName() + " has no word for " + construct + " yet");

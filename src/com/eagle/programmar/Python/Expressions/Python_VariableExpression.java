@@ -13,9 +13,11 @@ import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.programmar.Python.Python_Expression;
 import com.eagle.programmar.Python.Python_Generator;
+import com.eagle.programmar.Python.Python_Program;
 import com.eagle.programmar.Python.Python_Subscript;
 import com.eagle.programmar.Python.Python_Subscript.Python_SubscrExpr;
 import com.eagle.programmar.Python.Python_Variable;
+import com.eagle.programmar.Python.Statements.Python_Function;
 import com.eagle.programmar.Python.Terminals.Python_Number;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrimaryOperator;
@@ -39,7 +41,7 @@ public class Python_VariableExpression extends PrimaryOperator
 	{
 		if (subscript != null && subscript.isPresent())
 		{
-			EagleValue value = interpreter.findSymbol(variable.var.getWhich().toString());
+			EagleValue value = Python_Variable.lookup(interpreter, variable.var.getWhich().toString());
 			Python_Subscript.evaluateSubscript(interpreter, value, subscript.body);
 			return;
 		}
@@ -55,6 +57,13 @@ public class Python_VariableExpression extends PrimaryOperator
 		if (subscript != null && subscript.isPresent())
 		{
 			return Python_Subscript.transformSubscript(transformer, generator, variable, subscript.body);
+		}
+
+		// Added on the shane branch, Dec 2026: a function named, not called, is a function value
+		Python_Function fn = Python_Program.findFunction(this, name);
+		if (fn != null)
+		{
+			return fn.transformReference(transformer, generator, this);
 		}
 		return generator.newVariableExpression(name,
 				SubscriptEnum.FIRST_IS_ZERO, null, this);

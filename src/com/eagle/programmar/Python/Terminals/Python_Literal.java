@@ -98,6 +98,113 @@ public class Python_Literal extends TerminalLiteralToken
 		return "python literal";
 	}
 
+	// Added on the shane branch, Dec 2026: the value of a literal, without its prefix (f, r, b, u),
+	// its quotes (single or triple), and with its escapes decoded unless it is a raw string.
+	@Override
+	public String removeQuotes()
+	{
+		String body = quotedBody();
+		if (body == null)
+		{
+			return super.removeQuotes();
+		}
+		if (isRaw())
+		{
+			return body;
+		}
+		return decodeEscapes(body);
+	}
+
+	// The quotes gone and an escaped quote unescaped, other escapes kept as written
+	public String removeQuotesOnly()
+	{
+		return super.removeQuotes();
+	}
+
+	// What is between the quotes, escapes not yet decoded; null if not quoted
+	public String quotedBody()
+	{
+		String txt = getValue();
+		String body = txt.substring(prefixLength());
+		int nc = body.length();
+		if (nc >= 6 && (body.startsWith("\"\"\"") || body.startsWith("'''")) && body.endsWith(body.substring(0, 3)))
+		{
+			return body.substring(3, nc - 3);
+		}
+		if (nc >= 2 && (body.charAt(0) == '"' || body.charAt(0) == '\'') && body.charAt(nc - 1) == body.charAt(0))
+		{
+			return body.substring(1, nc - 1);
+		}
+		return null;
+	}
+
+	private int prefixLength()
+	{
+		String txt = getValue();
+		int pre = 0;
+		while (pre < txt.length() && PREFIXES.indexOf(txt.charAt(pre)) >= 0) pre++;
+		return pre;
+	}
+
+	public boolean isFormatted()
+	{
+		return getValue().substring(0, prefixLength()).indexOf('f') >= 0;
+	}
+
+	public boolean isRaw()
+	{
+		return getValue().substring(0, prefixLength()).indexOf('r') >= 0;
+	}
+
+	// Python keeps the backslash of an escape it does not know, like \d
+	public static String decodeEscapes(String str)
+	{
+		if (str.indexOf('\\') < 0) return str;
+		StringBuilder sb = new StringBuilder();
+		int nc = str.length();
+		for (int i = 0; i < nc; i++)
+		{
+			char ch = str.charAt(i);
+			if (ch != '\\' || i + 1 >= nc)
+			{
+				sb.append(ch);
+				continue;
+			}
+			char next = str.charAt(++i);
+			switch (next)
+			{
+			case 'n':
+				sb.append('\n');
+				break;
+			case 't':
+				sb.append('\t');
+				break;
+			case 'r':
+				sb.append('\r');
+				break;
+			case '0':
+				sb.append('\0');
+				break;
+			case '\\':
+				sb.append('\\');
+				break;
+			case '\'':
+				sb.append('\'');
+				break;
+			case '"':
+				sb.append('"');
+				break;
+			case '\n':
+				// A backslash at the end of a line continues the string
+				break;
+			default:
+				sb.append('\\');
+				sb.append(next);
+			}
+		}
+		return sb.toString();
+	}
+
 	public static Python_Literal generateLiteral(String value, AbstractToken source)
 	{
 		Python_Literal lit = new Python_Literal();
@@ -138,7 +245,7 @@ public class Python_Literal extends TerminalLiteralToken
 					else
 					{
 						// A quote inside would end the f'...' string
-						sb.append(lit.removeQuotes().replaceAll("(?<!\\\\)'", "\\\\'"));
+						sb.append(lit.removeQuotesOnly().replaceAll("(?<!\\\\)'", "\\\\'"));
 					}
 				}
 			}

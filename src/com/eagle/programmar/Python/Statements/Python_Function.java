@@ -3,7 +3,9 @@
 
 package com.eagle.programmar.Python.Statements;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.HashSet;
 
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.StaticEnum;
@@ -14,6 +16,7 @@ import com.eagle.metrics.ArgumentsMetrics;
 import com.eagle.metrics.AssignMetrics;
 import com.eagle.metrics.CallMetrics;
 import com.eagle.metrics.ReturnMetrics;
+import com.eagle.programmar.Generate.ModernGenerator;
 import com.eagle.programmar.Python.Python_ComplexStatement;
 import com.eagle.programmar.Python.Python_Decorators;
 import com.eagle.programmar.Python.Python_Parameter_List;
@@ -177,7 +180,7 @@ public class Python_Function extends TokenSequence
 		TypeEnum metricRetType = transformer.findReturnMetric(id);
 		AbstractType newReturnType = generator.transformType(metricRetType, null, id);
 
-		String name = id.getValue();
+		String name = targetName(generator, id.getValue());
 		generator.addMethod(newReturnType, name, this);
 		generator.addMethodName(name);
 		if (VERBOSE)
@@ -233,6 +236,7 @@ public class Python_Function extends TokenSequence
 			}
 		}
 
+		copyAssignedParameters(transformer, generator, argTypes);
 		addLocalVars(transformer, generator);
 
 		for (AbstractStatement stmt1 : header.defBody.transformStatement(transformer, generator))
@@ -241,6 +245,129 @@ public class Python_Function extends TokenSequence
 		}
 
 		generator.doneMethod();
+	}
+
+	// Added on the shane branch, Dec 2026: this function as a value, with the parameter and
+	// result types the profile saw
+	public AbstractExpression transformReference(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			AbstractToken source)
+	{
+		Python_Function_Definition id = (Python_Function_Definition) fnName.getWhich();
+		ArrayList<TypeEnum> argTypes = transformer.findArgumentsMetric(id);
+		ArrayList<AbstractType> params = new ArrayList<AbstractType>();
+		int paramCount = 0;
+		if (header.params.params != null && header.params.params.isPresent() && header.params.params.param != null)
+		{
+			paramCount = 1;
+			if (header.params.params.moreParams != null && header.params.params.moreParams.isPresent())
+			{
+				paramCount += header.params.params.moreParams.size();
+			}
+		}
+		for (int i = 0; i < paramCount; i++)
+		{
+			if (argTypes == null || i >= argTypes.size())
+			{
+				throw new RuntimeException("No profile for the parameters of " + id.getValue() + ", used as a value");
+			}
+			params.add(generator.transformType(argTypes.get(i), null, source));
+		}
+		AbstractType returns = generator.transformType(transformer.findReturnMetric(id), null, source);
+		return ModernGenerator.of(generator, "a function used as a value")
+				.newFunctionReference(targetName(generator, id.getValue()), params, returns, source);
+	}
+
+	// Added on the shane branch, Dec 2026: a Python function called main is an ordinary function;
+	// it must not become the target's entry point, which calls the module's statements
+	public static String targetName(EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			String name)
+	{
+		if (name.equals(generator.mainName())) return name + "_";
+		return name;
+	}
+
+	// Added on the shane branch, Dec 2026: every token of this class in these statements,
+	// not looking inside nested functions
+	public static <T extends AbstractToken> void collectTokens(AbstractToken token, Class<T> cls, ArrayList<T> found)
+	{
+		if (token == null) return;
+		if (cls.isInstance(token))
+		{
+			found.add(cls.cast(token));
+		}
+		if (token instanceof TokenList)
+		{
+			for (AbstractToken element : ((TokenList<?>) token)._elements)
+			{
+				collectTokens(element, cls, found);
+			}
+		}
+		else if (token instanceof TokenChooser)
+		{
+			collectTokens(((TokenChooser) token).getWhich(), cls, found);
+		}
+		else if (token instanceof TokenSequence && !(token instanceof Python_Function))
+		{
+			for (Field fld : token.getClass().getFields())
+			{
+				if (!AbstractToken.class.isAssignableFrom(fld.getType())) continue;
+				try
+				{
+					collectTokens((AbstractToken) fld.get(token), cls, found);
+				}
+				catch (IllegalAccessException ex)
+				{
+					throw new RuntimeException("Unable to read " + fld.getName(), ex);
+				}
+			}
+		}
+	}
+
+	// Added on the shane branch, Dec 2026: a parameter the body assigns to gets a local copy
+	// where the target's parameters cannot be assigned (Rust)
+	private void copyAssignedParameters(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			ArrayList<TypeEnum> argTypes)
+	{
+		ArrayList<Python_Assignment> assignments = new ArrayList<Python_Assignment>();
+		collectTokens(header.defBody, Python_Assignment.class, assignments);
+		HashSet<String> assigned = new HashSet<String>();
+		for (Python_Assignment asg : assignments)
+		{
+			String name = asg.targetName();
+			if (name != null) assigned.add(name);
+		}
+
+		ArrayList<Python_Parameter> params = new ArrayList<Python_Parameter>();
+		if (header.params != null && header.params.isPresent() && header.params.params.param != null)
+		{
+			params.add(header.params.params.param);
+			if (header.params.params.moreParams != null)
+			{
+				for (Python_MoreParams more : header.params.params.moreParams._elements)
+				{
+					params.add(more.param);
+				}
+			}
+		}
+		for (int i = 0; i < params.size(); i++)
+		{
+			if (!(params.get(i).getWhich() instanceof Python_Variable_Definition)) continue;
+			String name = ((Python_Variable_Definition) params.get(i).getWhich()).getValue();
+			if (!assigned.contains(name)) continue;
+			if (argTypes == null || i >= argTypes.size())
+			{
+				throw new RuntimeException("No profile for parameter " + name + ", which is assigned to");
+			}
+			AbstractType type = generator.transformType(argTypes.get(i), null, this);
+			AbstractStatement copy = ModernGenerator.of(generator, "a parameter that is assigned to")
+					.newParameterCopy(name, type, this);
+			if (copy != null)
+			{
+				generator.addStatement(copy, this);
+			}
+		}
 	}
 
 	private boolean isFuncParam(String name)
@@ -282,12 +409,17 @@ public class Python_Function extends TokenSequence
 	{
 		String scopeStr = this._currentLine + "-" + this._endLine;
 		ArrayList<AssignMetrics> asgMetrics = transformer._metrics.findVarsInScope(scopeStr);
+
+		// Added on the shane branch, Dec 2026: a for-each loop declares its own names
+		HashSet<String> loopNames = new HashSet<String>();
+		Python_ForStatement.collectForEachNames(header.defBody, loopNames);
+
 		for (AssignMetrics met : asgMetrics)
 		{
 			TypeEnum typ = met.uniqueType();
 			if (typ != TypeEnum.VOID)
 			{
-				if (!isFuncParam(met._symbolName))
+				if (!isFuncParam(met._symbolName) && !loopNames.contains(met._symbolName))
 				{
 					// System.err.println("****** Found var " + met._symbolName);
 					AbstractType absType = generator.transformType(typ, null, this);

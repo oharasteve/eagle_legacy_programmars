@@ -80,7 +80,7 @@ public class Python_WhileStatement extends TokenSequence
 
 		while (true)
 		{
-			if (!interpreter.getBoolValue(condition))
+			if (!Python_Expression.isTrue(interpreter, condition))
 			{
 				break;
 			}

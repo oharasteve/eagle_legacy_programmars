@@ -6,6 +6,7 @@ package com.eagle.programmar.Python.Expressions;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.Python.Python_Expression;
 import com.eagle.programmar.Python.Python_Generator;
 import com.eagle.programmar.Python.Terminals.Python_Comment;
@@ -31,16 +32,16 @@ public class Python_Logical_And_Expression extends PrecedenceOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		boolean leftValue = interpreter.getBoolValue(left);
-		if (leftValue)
+		// Changed on the shane branch, Dec 2026: the value is an operand, so 0 and x is 0
+		EagleValue first = interpreter.getEagleValue(left);
+		if (Python_Expression.isTrue(first))
 		{
-			boolean rightValue = interpreter.getBoolValue(right);
-			interpreter.pushBool(rightValue);
+			interpreter.tryToInterpret(right);
 		}
 		else
 		{
 			// Short circuit, don't bother with RHS
-			interpreter.pushBool(false);
+			interpreter.pushEagleValue(first);
 		}
 	}
 

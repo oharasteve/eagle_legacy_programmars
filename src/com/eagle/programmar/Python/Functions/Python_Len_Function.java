@@ -3,9 +3,13 @@
 
 package com.eagle.programmar.Python.Functions;
 
+import java.util.ArrayList;
+
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleArray;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.Python.Python_Expression;
 import com.eagle.programmar.Python.Python_Generator;
 import com.eagle.programmar.Python.Terminals.Python_Keyword;
@@ -31,7 +35,15 @@ public class Python_Len_Function extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		String line = interpreter.getStrValue(expression);
+		// Added on the shane branch, Dec 2026: the length of a list or tuple too
+		EagleValue value = interpreter.getEagleValue(expression);
+		if (value.isArray())
+		{
+			ArrayList<EagleValue> values = ((EagleArray) value).getArrayValue();
+			interpreter.pushInt(values == null ? 0 : values.size());
+			return;
+		}
+		String line = value.forceStringValue();
 		interpreter.pushInt(line.length());
 	}
 

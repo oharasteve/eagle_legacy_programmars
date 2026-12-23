@@ -3,6 +3,8 @@
 
 package com.eagle.programmar.Python;
 
+import java.util.ArrayList;
+
 import com.eagle.generate.AdditiveEnum;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.SubscriptEnum;
@@ -64,11 +66,22 @@ public class Python_Subscript extends TokenSequence
 			}
 			EagleArray array = (EagleArray) value;
 			int sub = interpreter.getIntValue(body.subscr);
-			interpreter.pushEagleValue(array.getArrayValue().get(sub));
+			ArrayList<EagleValue> values = array.getArrayValue();
+			int size = (values == null) ? 0 : values.size();
+
+			// Added on the shane branch, Dec 2026: a negative subscript counts from the end
+			if (sub < 0) sub += size;
+			if (sub < 0 || sub >= size)
+			{
+				throw new RuntimeException("IndexError: list index out of range");
+			}
+			interpreter.pushEagleValue(values.get(sub));
 		}
 		else
 		{
 			String str = value.forceStringValue();
+			int len = str.length();
+			boolean isSlice = body.subscriptStop != null && body.subscriptStop.isPresent();
 
 			int start = 0;
 			int stop = 0;
@@ -77,15 +90,29 @@ public class Python_Subscript extends TokenSequence
 				start = interpreter.getIntValue(body.subscr);
 				stop = start + 1;
 			}
-			if (body.subscriptStop != null && body.subscriptStop.isPresent())
+			if (!isSlice)
 			{
-				stop = str.length();
-				if (body.subscriptStop.expr != null && body.subscriptStop.expr.isPresent())
+				// Added on the shane branch, Dec 2026: s[-1] is the last character, s[len] an error
+				if (start < 0) start += len;
+				if (start < 0 || start >= len)
 				{
-					stop = interpreter.getIntValue(body.subscriptStop.expr);
+					throw new RuntimeException("IndexError: string index out of range");
 				}
+				interpreter.pushStr(str.substring(start, start + 1));
+				return;
 			}
-			interpreter.pushStr(str.substring(start, stop));
+
+			stop = len;
+			if (body.subscriptStop.expr != null && body.subscriptStop.expr.isPresent())
+			{
+				stop = interpreter.getIntValue(body.subscriptStop.expr);
+			}
+
+			// Added on the shane branch, Dec 2026: a slice counts negative bounds from the end
+			// and stops at the ends of the string, so 'abc'[1:40] is 'bc' and 'abc'[2:1] is ''
+			start = Math.min(Math.max(start < 0 ? start + len : start, 0), len);
+			stop = Math.min(Math.max(stop < 0 ? stop + len : stop, 0), len);
+			interpreter.pushStr(start < stop ? str.substring(start, stop) : "");
 		}
 	}
 

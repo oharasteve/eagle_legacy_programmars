@@ -13,6 +13,7 @@ import com.eagle.generate.StaticEnum;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleString;
 import com.eagle.metrics.AssignMetrics;
 import com.eagle.programmar.Python.Python_ComplexStatement.Python_Statement;
 import com.eagle.programmar.Python.Python_Variable.Python_SelfOrVariable;
@@ -20,6 +21,7 @@ import com.eagle.programmar.Python.Python_VariableList.Python_Just_Var;
 import com.eagle.programmar.Python.Python_VariableList.Python_VariableOrList;
 import com.eagle.programmar.Python.Statements.Python_Assignment;
 import com.eagle.programmar.Python.Statements.Python_Function;
+import com.eagle.programmar.Python.Statements.Python_IfStatement;
 import com.eagle.programmar.Python.Statements.Python_StatementBlock.Python_SameLineStatement;
 import com.eagle.programmar.Python.Symbols.Python_Function_Definition;
 import com.eagle.programmar.Python.Symbols.Python_Identifier_Reference;
@@ -87,11 +89,45 @@ public abstract class Python_Program extends AbstractLanguage
 			}
 		}
 
+		// A program run directly is the main module: if __name__ == "__main__":
+		Python_Variable.assign(interpreter, this, "__name__", new EagleString("__main__"));
+
 		// Second pass, execute the program
 		for (Python_ComplexStatement stmt : entries._elements)
 		{
 			interpreter.tryToInterpret(stmt);
 		}
+	}
+
+	// Added on the shane branch, Dec 2026: the function a module defines with this name, or null
+	public static Python_Function findFunction(AbstractToken token, String name)
+	{
+		AbstractToken root = token;
+		while (root.getParent() != null) root = root.getParent();
+		if (!(root instanceof Python_Program)) return null;
+
+		Python_Program program = (Python_Program) root;
+		if (program.entries == null) return null;
+		for (Python_ComplexStatement stmt : program.entries._elements)
+		{
+			AbstractToken which = stmt.statementOrComment.getWhich();
+			if (!(which instanceof Python_SameLineStatement)) continue;
+			Python_SameLineStatement stmts = (Python_SameLineStatement) which;
+			for (int i = 0; i < stmts.statements.getPrimaryCount(); i++)
+			{
+				AbstractToken simple = stmts.statements.getPrimaryElement(i).getWhich();
+				if (simple instanceof Python_Function)
+				{
+					Python_Function fn = (Python_Function) simple;
+					if (fn.fnName.getWhich() instanceof Python_Function_Definition &&
+							((Python_Function_Definition) fn.fnName.getWhich()).getValue().equals(name))
+					{
+						return fn;
+					}
+				}
+			}
+		}
+		return null;
 	}
 
 	public void addComment(Python_Comment comment)
@@ -195,6 +231,17 @@ public abstract class Python_Program extends AbstractLanguage
 						AbstractExpression initExpr = transformer.transformExpression(generator, asg.expression);
 						AbstractStatement newStmt = generator.newDataDeclaration(StaticEnum.CONST, varName, null, abstrType, initExpr, this);
 						generator.addStatement(newStmt, stmt6);
+					}
+					else if (stmt6.getWhich() instanceof Python_IfStatement &&
+							((Python_IfStatement) stmt6.getWhich()).isMainGuard())
+					{
+						// Added on the shane branch, Dec 2026: if __name__ == "__main__": holds
+						// when the program is run, so its statements are the program's own
+						Python_IfStatement guard = (Python_IfStatement) stmt6.getWhich();
+						for (AbstractStatement newStmt : guard.ifThenStatements.transformStatement(transformer, generator))
+						{
+							generator.addStatement(newStmt, stmt6);
+						}
 					}
 					else
 					{

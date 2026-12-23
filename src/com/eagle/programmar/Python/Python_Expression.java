@@ -3,6 +3,11 @@
 
 package com.eagle.programmar.Python;
 
+import java.util.ArrayList;
+
+import com.eagle.interpret.EagleInterpreter;
+import com.eagle.math.EagleArray;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.Python.Expressions.Python_Additive_Expression;
 import com.eagle.programmar.Python.Expressions.Python_Assignment_Expression;
 import com.eagle.programmar.Python.Expressions.Python_BackQuotes;
@@ -44,6 +49,7 @@ import com.eagle.programmar.Python.Functions.Python_Rem_Function;
 import com.eagle.programmar.Python.Functions.Python_Str_Function;
 import com.eagle.programmar.Python.Methods.Python_EndsWith_Method;
 import com.eagle.programmar.Python.Methods.Python_Find_Method;
+import com.eagle.programmar.Python.Methods.Python_LRStrip_Method;
 import com.eagle.programmar.Python.Methods.Python_StartsWith_Method;
 import com.eagle.programmar.Python.Methods.Python_Strip_Method;
 import com.eagle.programmar.Python.Methods.Python_Upper_Method;
@@ -51,6 +57,7 @@ import com.eagle.programmar.Python.Terminals.Python_BinaryNumber;
 import com.eagle.programmar.Python.Terminals.Python_HexNumber;
 import com.eagle.programmar.Python.Terminals.Python_Number;
 import com.eagle.programmar.Python.Terminals.Python_OctalNumber;
+import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.PrecedenceChooser;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.PrecedenceOperator.AllowedPrecedence;
@@ -121,6 +128,7 @@ public class Python_Expression extends PrecedenceChooser implements AbstractExpr
 	public @P(1000) Python_SubscriptExpression subscriptExpression;
 	public @P(1010) Python_Upper_Method upperMethod;
 	public @P(1020) Python_Strip_Method stripMethod;
+	public @P(1025) Python_LRStrip_Method lrStripMethod;
 	public @P(1030) Python_SubfieldExpression subfield;
 	public @P(1040) Python_Power_Expression powerExpression;
 	public @P(1050) Python_Multiplicative_Expression multiplicativeExpression;
@@ -134,4 +142,24 @@ public class Python_Expression extends PrecedenceChooser implements AbstractExpr
 	public @P(1130) Python_If_Else_Expression ifElseExpression;
 	public @P(1140) Python_If_Expression ifExpression;
 	public @P(1150) Python_Assignment_Expression assignmentExpression;
+
+	// Added on the shane branch, Dec 2026: Python's truth test. Zero, empty strings and
+	// empty lists are false; any other number, string or list is true.
+	public static boolean isTrue(EagleInterpreter interpreter, AbstractToken expr)
+	{
+		return isTrue(interpreter.getEagleValue(expr));
+	}
+
+	public static boolean isTrue(EagleValue value)
+	{
+		if (value == null) return false;
+		if (value.isString()) return value.forceStringValue().length() > 0;
+		if (value.isDouble()) return value.forceDoubleValue() != 0.0;
+		if (value.isArray())
+		{
+			ArrayList<EagleValue> values = ((EagleArray) value).getArrayValue();
+			return values != null && values.size() > 0;
+		}
+		return value.forceBooleanValue();
+	}
 }
