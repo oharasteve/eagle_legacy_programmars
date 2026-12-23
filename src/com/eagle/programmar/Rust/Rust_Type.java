@@ -31,7 +31,7 @@ public class Rust_Type extends TokenChooser implements AbstractType
 		public @S(20) Rust_KeywordChoice PRIMITIVE = new Rust_KeywordChoice(
 				"bool",
 				"f64",
-				"isize", "i32",
+				"isize", "i32", "i64",
 				"str", "&str", "String",
 				"usize", "u32",
 				"HashMap");

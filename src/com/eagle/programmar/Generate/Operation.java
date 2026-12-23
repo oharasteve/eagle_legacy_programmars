@@ -49,9 +49,9 @@ public enum Operation
 	DOUBLE_TEXT_PYTHON(1), // (Double) 2.0, 1e+16
 	DOUBLE_TEXT_JAVA(1), // (Double) 2.0, 1.0E10
 	DOUBLE_TEXT_JAVASCRIPT(1), // (Double) 2, 1e+21
-	DOUBLE_TEXT_CSHARP(1), // (Double) 2, 1E+16
-	FIXED_HALF_EVEN(2), // (Double, decimals) String: Python's .2f
-	FIXED_HALF_UP(2), // (Double, decimals) String: JavaScript's toFixed, C#'s F2
+	DOUBLE_TEXT_CSHARP(1), // (Double) 2, 1E+17
+	FIXED_HALF_EVEN(2), // (Double, decimals) String: Python's .2f and C#'s F2 (checked against .NET)
+	FIXED_HALF_UP(2), // (Double, decimals) String: JavaScript's toFixed
 	FIXED_HALF_UP_DECIMAL(2), // (Double, decimals) String: Java's %.2f, which rounds the number as it is printed
 	GROUP_THOUSANDS(1), // (text of a number) String, with commas: 1,234,567.5
 

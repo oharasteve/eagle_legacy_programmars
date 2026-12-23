@@ -30,6 +30,7 @@ public class Rust_Statement extends TokenChooser implements AbstractStatement
 	public @CHOICE Rust_Block_Statement XXblockStatement;
 	public @CHOICE Rust_ConstStatement XXdataStatement;
 	public @CHOICE Rust_BreakStatement XXbreakStatement;
+	public @CHOICE com.eagle.programmar.Rust.Statements.Rust_ContinueStatement XXcontinueStatement; // (Dec 2026)
 	public @CHOICE Rust_ExitStatement XXexitStatement;
 	public @CHOICE Rust_IfStatement XXifStatement;
 	public @CHOICE Rust_ForStatement XXforStatement;

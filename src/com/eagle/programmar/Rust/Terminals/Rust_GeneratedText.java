@@ -69,10 +69,12 @@ public class Rust_GeneratedText extends TerminalToken
 			+ "use std::rc::Rc;\n"
 			+ "\n"
 			+ "/// An exception: the source's own name for it, and its message.\n"
-			+ "#[derive(Debug, Clone)]\n"
-			+ "pub struct Thrown { pub kind: String, pub message: String }\n"
+			+ "#[derive(Clone)]\n"
+			+ "pub struct Thrown { pub kind: String, pub message: String, object: Option<Rc<dyn std::any::Any>> }\n"
 			+ "impl Thrown {\n"
-			+ "    pub fn new(kind: &str, message: String) -> Thrown { Thrown { kind: kind.to_string(), message } }\n"
+			+ "    pub fn new(kind: &str, message: String) -> Thrown { Thrown { kind: kind.to_string(), message, object: None } }\n"
+			+ "    pub fn with<T: 'static>(kind: &str, message: String, object: T) -> Thrown { Thrown { kind: kind.to_string(), message, object: Some(Rc::new(object)) } }\n"
+			+ "    pub fn object<T: Clone + 'static>(&self) -> T { self.object.as_ref().and_then(|o| o.downcast_ref::<T>()).expect(\"an exception without its object\").clone() }\n"
 			+ "}\n"
 			+ "\n"
 			+ "/// A field of a shared object; reading one before it is set stops the program.\n"
@@ -140,5 +142,5 @@ public class Rust_GeneratedText extends TerminalToken
 			+ "}\n"
 			+ "pub fn split_of(text: String, separator: String) -> List<String> { List::of(text.split(separator.as_str()).map(|s| s.to_string()).collect()) }\n"
 			+ "pub fn words_of(text: String) -> List<String> { List::of(text.split_whitespace().map(|s| s.to_string()).collect()) }\n"
-			+ "}\n#[allow(unused_imports)]\nuse support::*;\n#[allow(unused_imports)]\nuse std::rc::Rc;\n";
+			+ "/*PARTS*/}\n#[allow(unused_imports)]\nuse support::*;\n#[allow(unused_imports)]\nuse std::rc::Rc;\n";
 }

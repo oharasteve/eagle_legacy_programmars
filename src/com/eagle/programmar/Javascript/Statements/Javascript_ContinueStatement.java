@@ -25,4 +25,14 @@ public class Javascript_ContinueStatement extends TokenSequence implements Abstr
 	{
 		return Eagle_Statement_Result.CONTINUE;
 	}
+
+	// Added on the shane branch, Dec 2026, for the TypeScript_Generator
+	public static com.eagle.programmar.Javascript.Javascript_Statement generateContinue(com.eagle.tokens.AbstractToken source)
+	{
+		Javascript_ContinueStatement cont = new Javascript_ContinueStatement();
+		cont.semicolon = new PunctuationSemicolon();
+		cont.semicolon.setPresent(true);
+		cont.setTransformationSource(source);
+		return com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator.wrapStatement(cont);
+	}
 }

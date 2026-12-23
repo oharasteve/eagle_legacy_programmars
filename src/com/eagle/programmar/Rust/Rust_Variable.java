@@ -33,7 +33,13 @@ public class Rust_Variable extends TokenSequence
 	/** The name a variable has in the generated Rust; definitions and references must agree. */
 	public static String rustName(String name)
 	{
+		if (RESERVED.contains(name)) return name + "_"; // A name elsewhere, a word of the language here
 		// Rust does not like single letter variable names
 		return name.length() == 1 ? name + name : name;
 	}
+
+	private static final java.util.Set<String> RESERVED = new java.util.HashSet<String>(java.util.Arrays.asList(
+			"abstract", "as", "async", "await", "become", "box", "const", "do", "dyn", "enum", "extern", "final", "fn", "impl",
+			"in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref", "static", "struct",
+			"trait", "try", "type", "typeof", "unsafe", "unsized", "use", "virtual", "where", "yield"));
 }

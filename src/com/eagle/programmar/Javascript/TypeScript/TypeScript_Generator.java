@@ -5,7 +5,10 @@
 package com.eagle.programmar.Javascript.TypeScript;
 
 import com.eagle.programmar.Generate.ObjectGenerator;
+import com.eagle.programmar.Generate.Operation;
+import com.eagle.programmar.Generate.SupportLibrary;
 import com.eagle.shape.Shape;
+import com.eagle.shape.ShapeCell;
 import com.eagle.programmar.Javascript.Javascript_Class;
 import com.eagle.programmar.Javascript.Statements.Javascript_ThrowStatement;
 import com.eagle.programmar.Javascript.Statements.Javascript_TryStatement;
@@ -15,6 +18,8 @@ import com.eagle.programmar.Javascript.Expressions.Javascript_NonNullExpression;
 import com.eagle.programmar.Javascript.Expressions.Javascript_InstanceOfExpression;
 import com.eagle.programmar.Javascript.Statements.Javascript_ForEachStatement;
 import com.eagle.programmar.Javascript.Expressions.Javascript_AsExpression;
+import com.eagle.programmar.Javascript.Functions.Javascript_LambdaFunction;
+import com.eagle.programmar.Javascript.Statements.Javascript_ContinueStatement;
 import java.util.ArrayList;
 import java.util.HashSet;
 
@@ -150,6 +155,8 @@ public class TypeScript_Generator
 	{
 		_program.elements = new TokenList<Javascript_TopElement>();
 		_program.elements.setPresent(true);
+		if (!_library.text().isEmpty()) _program.elements.addToken(Javascript_Program.generateTopElement(new TS_GeneratedText("\n" + _library.text())));
+		if (_globals.length() > 0) _program.elements.addToken(Javascript_Program.generateTopElement(new TS_GeneratedText("\n" + _globals)));
 		for (AbstractToken cls : _classes) // Before the data, which may create one
 		{
 			_program.elements.addToken(Javascript_Program.generateTopElement(cls));
@@ -951,7 +958,7 @@ public class TypeScript_Generator
 	public Javascript_Expression newClosure(ArrayList<String> names, ArrayList<TS_Type> types,
 			ArrayList<Javascript_Statement> body, Javascript_Expression exprBody, boolean escapes, AbstractToken source)
 	{
-		throw new RuntimeException("The TypeScript_Generator has no word for a function value yet");
+		return Javascript_LambdaFunction.generateLambda(names, types, body, exprBody, source);
 	}
 
 	@Override
@@ -1139,8 +1146,9 @@ public class TypeScript_Generator
 
 	private ArrayList<AbstractToken> _classes = new ArrayList<AbstractToken>();
 	private Javascript_Class _currentClass = null;
-	private boolean _haveThrown = false;
 	private boolean _haveCompareNumbers = false;
+	private final SupportLibrary _library = TS_Support.newLibrary();
+	private final StringBuilder _globals = new StringBuilder();
 
 	private static ArrayList<Javascript_Expression> args(Javascript_Expression... exprs)
 	{
@@ -1183,9 +1191,18 @@ public class TypeScript_Generator
 			return TS_Type.newArrayType(newShapeType(shape.element, source));
 		case MAP:
 		case SORTEDMAP:
+			if (shape.key.kind == ShapeCell.Kind.TUPLE) throw new RuntimeException("A TypeScript Map cannot find a key that is a tuple, at " + source);
 			return TS_Type.newMapType(newShapeType(shape.key, source), newShapeType(shape.element, source));
 		case OBJECT:
 			return TS_Type.newIdentifierType(shape.className);
+		case LONG:
+			return TS_Type.newPrimitiveType("number"); // Exact up to 2 to the 53rd
+		case NULLABLE:
+			return TS_Type.newNullableType(newShapeType(shape.element, source));
+		case TUPLE:
+			ArrayList<TS_Type> parts = new ArrayList<TS_Type>();
+			for (Shape part : shape.parts) parts.add(newShapeType(part, source));
+			return TS_Type.newTupleType(parts);
 		default:
 			throw new RuntimeException("The TypeScript_Generator cannot write the type " + shape + " at " + source);
 		}
@@ -1261,6 +1278,11 @@ public class TypeScript_Generator
 				_allFunctions.add(compare);
 			}
 			return method(copy, "sort", source, name("compareNumbers"));
+		case LONG:
+		case BOOLEAN:
+		case TUPLE:
+			_library.need("CompareKeys");
+			return method(copy, "sort", source, name("compareKeys"));
 		default:
 			throw new RuntimeException("The TypeScript_Generator cannot sort a list of " + element + " yet");
 		}
@@ -1342,28 +1364,40 @@ public class TypeScript_Generator
 		return newExpressionStatement(method(map, "delete", source, key), source);
 	}
 
-	// A sorted map's keys must be strings: numbers would need the key's shape, which no word gives
+	/** The entries in an order that is not the map's own */
+	private Javascript_Expression entries(Javascript_Expression map, MapOrder order, AbstractToken source)
+	{
+		if (order == MapOrder.INSERTION) return call("Array.from", source, method(map, "entries", source));
+		_library.need(order == MapOrder.SORTED ? "SortedEntries" : "JavaOrder");
+		return call(order == MapOrder.SORTED ? "sortedEntries" : "javaEntries", source, map);
+	}
+
+	// sortedEntries(map).map((entry) => entry[0])
+	private Javascript_Expression column(Javascript_Expression map, MapOrder order, String which, AbstractToken source)
+	{
+		Javascript_Expression one = newListGet(name("entry"), newNumberExpression(which, source), source);
+		return method(entries(map, order, source), "map", source,
+				Javascript_LambdaFunction.generateLambda(new ArrayList<String>(java.util.Arrays.asList("entry")), null, null, one, source));
+	}
+
 	@Override
 	public Javascript_Expression newMapKeys(Javascript_Expression map, MapOrder order, AbstractToken source)
 	{
-		Javascript_Expression keys = call("Array.from", source, method(map, "keys", source));
-		return order == MapOrder.SORTED ? method(keys, "sort", source) : keys;
+		if (order != MapOrder.INSERTION) return column(map, order, "0", source);
+		return call("Array.from", source, method(map, "keys", source));
 	}
 
 	@Override
 	public Javascript_Expression newMapValues(Javascript_Expression map, MapOrder order, AbstractToken source)
 	{
-		if (order == MapOrder.SORTED) throw new RuntimeException("The TypeScript_Generator has no word for the values of a sorted dictionary yet");
+		if (order != MapOrder.INSERTION) return column(map, order, "1", source);
 		return call("Array.from", source, method(map, "values", source));
 	}
 
 	@Override
 	public Javascript_Statement newForEachInMap(String key, String value, Javascript_Expression map, MapOrder order, ArrayList<Javascript_Statement> body, AbstractToken source)
 	{
-		Javascript_Expression entries = call("Array.from", source, method(map, "entries", source));
-		// Entries sort by their text, which starts with the key
-		if (order == MapOrder.SORTED) entries = method(entries, "sort", source);
-		return Javascript_ForEachStatement.generateForOf(new ArrayList<String>(java.util.Arrays.asList(key, value)), entries, body, source);
+		return Javascript_ForEachStatement.generateForOf(new ArrayList<String>(java.util.Arrays.asList(key, value)), entries(map, order, source), body, source);
 	}
 
 	@Override
@@ -1439,21 +1473,9 @@ public class TypeScript_Generator
 		// Any TypeScript function may throw
 	}
 
-	// class Thrown extends Error { kind: string; constructor(kind: string, message: string) { super(message); this.kind = kind; } }
 	private void needThrown()
 	{
-		if (_haveThrown) return;
-		_haveThrown = true;
-		Javascript_Class thrown = Javascript_Class.generateClass("Thrown", "Error", null);
-		thrown.generateField("kind", TS_Type.newPrimitiveType("string"));
-		Javascript_Function constructor = new Javascript_Function();
-		constructor.newTypeScriptFunction(null, "constructor");
-		constructor.addFunctionParameter(TS_Type.newPrimitiveType("string"), "kind");
-		constructor.addFunctionParameter(TS_Type.newPrimitiveType("string"), "message");
-		constructor.addStatement(newSuperConstructor(args(name("message")), null));
-		constructor.addStatement(newFieldSet(newThis(null), "kind", name("kind"), null));
-		thrown.generateMethod(constructor);
-		_classes.add(0, thrown);
+		_library.need("Thrown");
 	}
 
 	@Override
@@ -1506,5 +1528,280 @@ public class TypeScript_Generator
 	public Javascript_Expression newExceptionMessage(String name, AbstractToken source)
 	{
 		return Javascript_Subfield.generateProperty(name(name), "message", source);
+	}
+
+	// ================ The second set of words (Dec 2026) ================
+
+	private Javascript_Expression support(Operation operation, ArrayList<Javascript_Expression> args, AbstractToken source)
+	{
+		_library.need(operation.name());
+		StringBuilder function = new StringBuilder(); // TEXT_CHAR_AT: textCharAt
+		for (String word : operation.name().toLowerCase().split("_"))
+		{
+			function.append(function.length() == 0 ? word : Character.toUpperCase(word.charAt(0)) + word.substring(1));
+		}
+		return newMethodInvocation(newVariable(function.toString()), args, null, source);
+	}
+
+	/** a op b, in parentheses */
+	private Javascript_Expression arithmetic(Javascript_Expression left, MultiplicativeEnum op, Javascript_Expression right, AbstractToken source)
+	{
+		return newParenthesizedExpression(newMultiplicativeExpression(
+				Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(left, source), op,
+				Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(right, source), source), source);
+	}
+
+	// Without the minus sign JavaScript gives a zero that came from a negative number
+	private Javascript_Expression whole(Javascript_Expression value, AbstractToken source)
+	{
+		_library.need("Whole");
+		return call("whole", source, value);
+	}
+
+	private Javascript_Expression matches(String pattern, Javascript_Expression text, AbstractToken source)
+	{
+		return method(call("RegExp", source, newLiteralExpression(pattern, source), newLiteralExpression("u", source)), "test", source, text);
+	}
+
+	@Override
+	public Javascript_Expression newOperation(Operation op, ArrayList<Javascript_Expression> args, AbstractToken source)
+	{
+		if (args.size() != op.arity) throw new RuntimeException(op + " takes " + op.arity + " arguments, not " + args.size());
+		Javascript_Expression a = args.get(0);
+		Javascript_Expression b = args.size() > 1 ? args.get(1) : null;
+		Javascript_Expression c = args.size() > 2 ? args.get(2) : null;
+		switch (op)
+		{
+		case TEXT_LENGTH: return newListSize(a, source);
+		case TEXT_UPPER: return method(a, "toUpperCase", source);
+		case TEXT_LOWER: return method(a, "toLowerCase", source);
+		case TEXT_CONTAINS: return method(a, "includes", source, b);
+		case TEXT_STARTS: return method(a, "startsWith", source, b);
+		case TEXT_ENDS: return method(a, "endsWith", source, b);
+		case TEXT_CHARS: return call("Array.from", source, a);
+		case TEXT_REPEAT: return method(a, "repeat", source, call("Math.max", source, b, newNumberExpression("0", source)));
+		case TEXT_PAD_START: return method(a, "padStart", source, b, c);
+		case TEXT_PAD_END: return method(a, "padEnd", source, b, c);
+		case TEXT_REPLACE_ALL: return method(method(a, "split", source, b), "join", source, c);
+		case TEXT_INDEX_OF: return method(a, "indexOf", source, b, c);
+		case TEXT_LAST_INDEX_OF: return method(a, "lastIndexOf", source, b);
+		case TEXT_TRIM: return method(a, "trim", source);
+		case TEXT_TRIM_START: return method(a, "trimStart", source);
+		case TEXT_TRIM_END: return method(a, "trimEnd", source);
+		case TEXT_REVERSED: return method(method(call("Array.from", source, a), "reverse", source), "join", source, newLiteralExpression("", source));
+		case TEXT_CHAR_CODE: return Javascript_NonNullExpression.generateNonNull(method(a, "codePointAt", source, newNumberExpression("0", source)), source);
+		case TEXT_IS_DIGITS: return matches("^[0-9]+$", a, source);
+		case TEXT_IS_LETTERS: return matches("^\\p{L}+$", a, source);
+		case TEXT_IS_SPACE: return matches("^\\s+$", a, source);
+		case TEXT_IS_UPPER: return matches("^\\P{Ll}*\\p{Lu}\\P{Ll}*$", a, source);
+		case TEXT_IS_LOWER: return matches("^\\P{Lu}*\\p{Ll}\\P{Lu}*$", a, source);
+		case DOUBLE_TEXT_JAVASCRIPT: return call("String", source, a);
+		case SQRT: case EXP: case LOG: case LOG10: case LOG2: case SIN: case COS: case TAN: case ASIN: case ACOS: case ATAN: case FLOOR: case ABS:
+			return call("Math." + op.name().toLowerCase(), source, a);
+		case CEILING: return call("Math.ceil", source, a);
+		case TRUNCATE: return call("Math.trunc", source, a);
+		case POW: case ATAN2: case HYPOT: case MIN: case MAX:
+			return call("Math." + op.name().toLowerCase(), source, a, b);
+		case INTEGER_POW: return call("Math.pow", source, a, b);
+		case INTEGER_ABS: return call("Math.abs", source, a);
+		case INTEGER_MIN: return call("Math.min", source, a, b);
+		case INTEGER_MAX: return call("Math.max", source, a, b);
+		case DIVIDE: return arithmetic(a, MultiplicativeEnum.DIVIDE_NO_TRUNCATE, b, source);
+		case REMAINDER: return arithmetic(a, MultiplicativeEnum.REMAINDER, b, source);
+		case INTEGER_REMAINDER: return whole(arithmetic(a, MultiplicativeEnum.REMAINDER, b, source), source);
+		case INTEGER_DIVIDE: return whole(call("Math.trunc", source, arithmetic(a, MultiplicativeEnum.DIVIDE_NO_TRUNCATE, b, source)), source);
+		case FLOOR_DIVIDE: return whole(call("Math.floor", source, arithmetic(a, MultiplicativeEnum.DIVIDE_NO_TRUNCATE, b, source)), source);
+		case WRAP_ADD: return bits(newAdditiveExpression(null, a, AdditiveEnum.PLUS, Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(b, source), source), source);
+		case WRAP_SUBTRACT: return bits(newAdditiveExpression(null, a, AdditiveEnum.MINUS, Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(b, source), source), source);
+		case WRAP_MULTIPLY: return call("Math.imul", source, a, b);
+		case LONG_TO_INTEGER: return bits(a, source);
+		case INTEGER_TO_DOUBLE: case INTEGER_TO_LONG: return a;
+		case DOUBLE_TO_INTEGER: case DOUBLE_TO_LONG: return whole(call("Math.trunc", source, a), source);
+		case LIST_INSERT: return method(a, "splice", source, b, newNumberExpression("0", source), c);
+		case LIST_CLEAR: return method(a, "splice", source, newNumberExpression("0", source));
+		case LIST_REVERSE: return method(a, "reverse", source);
+		case LIST_INDEX_OF: return method(a, "indexOf", source, b);
+		case LIST_COPY: return call("Array.from", source, a);
+		case MAP_CLEAR: return method(a, "clear", source);
+		case MAP_COPY:
+			return Javascript_ClassCreationExpression.generateCreation(TS_Type.newIdentifierType("Map"), args(a), source);
+		default:
+			return support(op, args, source);
+		}
+	}
+
+	// (value | 0): the low 32 bits, with their sign
+	private Javascript_Expression bits(Javascript_Expression value, AbstractToken source)
+	{
+		return newParenthesizedExpression((Javascript_Expression) newBitwiseExpression(newParenthesizedExpression(value, source),
+				BitwiseEnum.OR, newNumberExpression("0", source), source), source);
+	}
+
+	@Override
+	public void setWideIntegers()
+	{
+		// A number here is exact up to 2 to the 53rd already
+	}
+
+	@Override
+	public Javascript_Statement newContinueStatement(AbstractToken source)
+	{
+		return Javascript_ContinueStatement.generateContinue(source);
+	}
+
+	@Override
+	public Javascript_Expression newBlockExpression(ArrayList<Javascript_Statement> stmts, Javascript_Expression value, AbstractToken source)
+	{
+		if (stmts.isEmpty()) return value;
+		_library.need("Evaluate");
+		ArrayList<Javascript_Statement> body = new ArrayList<Javascript_Statement>(stmts);
+		body.add(newReturnStatement(value, source));
+		return call("evaluate", source, Javascript_LambdaFunction.generateLambda(new ArrayList<String>(), null, body, null, source));
+	}
+
+	@Override
+	public Javascript_Statement newUnreachable(String message, AbstractToken source)
+	{
+		return Javascript_ThrowStatement.generateThrow(newObject("Error", args(newLiteralExpression(message, source)), source), source);
+	}
+
+	@Override
+	public Javascript_Expression newNull(TS_Type inner, AbstractToken source)
+	{
+		return name("null");
+	}
+
+	@Override
+	public Javascript_Expression newNullable(Javascript_Expression value, AbstractToken source)
+	{
+		return value;
+	}
+
+	@Override
+	public Javascript_Expression newIsNull(Javascript_Expression nullable, AbstractToken source)
+	{
+		return newParenthesizedExpression(newRelationalExpression(null, nullable, RelationalEnum.EQUALS, name("null"), source), source);
+	}
+
+	@Override
+	public Javascript_Expression newNotNull(Javascript_Expression nullable, AbstractToken source)
+	{
+		return Javascript_NonNullExpression.generateNonNull(Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(nullable, source), source);
+	}
+
+	@Override
+	public Javascript_Expression newNullOrElse(Javascript_Expression nullable, Javascript_Expression otherwise, AbstractToken source)
+	{
+		return Javascript_NullishExpression.generateNullish(Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(nullable, source), otherwise, source);
+	}
+
+	@Override
+	public Javascript_Expression newMapFind(Javascript_Expression map, Javascript_Expression key, AbstractToken source)
+	{
+		return newNullOrElse(method(map, "get", source, key), name("null"), source);
+	}
+
+	@Override
+	public void addGlobal(String name, TS_Type type, AbstractToken source)
+	{
+		_globals.append("let " + name + "!: " + new com.eagle.io.EaglePrinter().writeToken(type).trim() + ";\n");
+	}
+
+	@Override
+	public Javascript_Expression newGlobalGet(String name, AbstractToken source)
+	{
+		return name(name);
+	}
+
+	@Override
+	public Javascript_Statement newGlobalSet(String name, Javascript_Expression value, AbstractToken source)
+	{
+		return assign(name(name), value, source);
+	}
+
+	@Override
+	public Javascript_Statement newListSortByKey(Javascript_Expression list, String name, TS_Type element, Javascript_Expression key, boolean descending, AbstractToken source)
+	{
+		_library.need("SortByKey");
+		Javascript_Expression by = Javascript_LambdaFunction.generateLambda(new ArrayList<String>(java.util.Arrays.asList(name)),
+				new ArrayList<TS_Type>(java.util.Arrays.asList(element)), null, key, source);
+		return newExpressionStatement(call("sortByKey", source, list, by, (Javascript_Expression) newLogicalExpression(descending, source)), source);
+	}
+
+	@Override
+	public Javascript_Statement newListSortByOrder(Javascript_Expression list, String first, String second, TS_Type element, Javascript_Expression order, AbstractToken source)
+	{
+		Javascript_Expression by = Javascript_LambdaFunction.generateLambda(new ArrayList<String>(java.util.Arrays.asList(first, second)),
+				new ArrayList<TS_Type>(java.util.Arrays.asList(element, element)), null, order, source);
+		return newExpressionStatement(method(list, "sort", source, by), source);
+	}
+
+	@Override
+	public Javascript_Expression newTuple(ArrayList<Javascript_Expression> values, AbstractToken source)
+	{
+		return newTupleExpression(values, source);
+	}
+
+	@Override
+	public Javascript_Expression newTupleGet(Javascript_Expression tuple, int index, AbstractToken source)
+	{
+		return newListGet(tuple, newNumberExpression(Integer.toString(index), source), source);
+	}
+
+	@Override
+	public Javascript_Statement newForEachTuple(ArrayList<String> names, Javascript_Expression list, ArrayList<Javascript_Statement> body, AbstractToken source)
+	{
+		return Javascript_ForEachStatement.generateForOf(names, list, body, source);
+	}
+
+	@Override
+	public Javascript_Expression newIsInstance(Javascript_Expression object, String className, AbstractToken source)
+	{
+		return newParenthesizedExpression(Javascript_InstanceOfExpression.generateInstanceOf(
+				Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(object, source), className, source), source);
+	}
+
+	@Override
+	public Javascript_Expression newDowncast(Javascript_Expression object, String className, AbstractToken source)
+	{
+		return newParenthesizedExpression(Javascript_AsExpression.generateAs(
+				Javascript_Parenthesized_Expression.generateParenthesesIfNeeded(object, source), TS_Type.newIdentifierType(className), source), source);
+	}
+
+	@Override
+	public Javascript_Expression newClassName(Javascript_Expression object, AbstractToken source)
+	{
+		return newFieldGet(newFieldGet(object, "constructor", source), "name", source);
+	}
+
+	@Override
+	public Javascript_Expression newIsSame(Javascript_Expression left, Javascript_Expression right, AbstractToken source)
+	{
+		return newParenthesizedExpression(newRelationalExpression(null, left, RelationalEnum.EQUALS, right, source), source);
+	}
+
+	@Override
+	public Javascript_Expression newExceptionKind(String name, AbstractToken source)
+	{
+		return Javascript_Subfield.generateProperty(name(name), "kind", source);
+	}
+
+	@Override
+	public Javascript_Statement newRethrow(String name, AbstractToken source)
+	{
+		return Javascript_ThrowStatement.generateThrow(name(name), source);
+	}
+
+	@Override
+	public Javascript_Statement newThrowObject(String kind, Javascript_Expression message, Javascript_Expression object, AbstractToken source)
+	{
+		needThrown();
+		return Javascript_ThrowStatement.generateThrow(newObject("Thrown", args(newLiteralExpression(kind, source), message, object), source), source);
+	}
+
+	@Override
+	public Javascript_Expression newExceptionObject(String name, String className, AbstractToken source)
+	{
+		return newDowncast(Javascript_Subfield.generateProperty(name(name), "object", source), className, source);
 	}
 }

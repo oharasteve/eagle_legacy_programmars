@@ -112,6 +112,7 @@ public class Rust_Expression extends PrecedenceChooser implements AbstractExpres
 	public @P(240) Rust_ClassCreationExpression createExpression;
 	public @P(250) Rust_GeneratedText generated; // Never parsed: the Rust_Generator writes it (Dec 2026)
 	public @P(260) Rust_Tried tried; // Never parsed: the Rust_Generator writes it (Dec 2026)
+	public @P(270) com.eagle.programmar.Rust.Expressions.Rust_BlockExpression block; // Never parsed: the Rust_Generator writes it (Dec 2026)
 	
 	///////////////////////////////////////////////
 	// Binary expressions

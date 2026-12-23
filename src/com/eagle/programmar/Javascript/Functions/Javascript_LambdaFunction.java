@@ -105,4 +105,52 @@ public class Javascript_LambdaFunction extends PrimaryOperator implements EagleR
 	{
 		return Javascript_FunctionValues.closure(transformer, generator, Javascript_FunctionValues.shape(this), this);
 	}
+
+	// Added on the shane branch, Dec 2026, for the TypeScript_Generator
+
+	/** (a: T, b: U) => value, or => { statements }; a type may be null. Exactly one of body and exprBody. */
+	public static Javascript_Expression generateLambda(java.util.ArrayList<String> names,
+			java.util.ArrayList<com.eagle.programmar.Javascript.TypeScript.TS_Type> types,
+			java.util.ArrayList<com.eagle.programmar.Javascript.Javascript_Statement> body, Javascript_Expression exprBody,
+			com.eagle.tokens.AbstractToken source)
+	{
+		Javascript_LambdaParams.Javascript_LambdaManyParams many = new Javascript_LambdaParams.Javascript_LambdaManyParams();
+		many.leftParen = new PunctuationLeftParen();
+		many.rightParen = new PunctuationRightParen();
+		many.params = new SeparatedList<Javascript_LambdaParam, PunctuationComma>();
+		many.params.setPresent(!names.isEmpty());
+		for (int i = 0; i < names.size(); i++)
+		{
+			if (i > 0) many.params.addSecondaryElement(new PunctuationComma());
+			Javascript_LambdaParam param = new Javascript_LambdaParam();
+			param.param = new Javascript_LambdaParam.Javascript_LambdaParamName();
+			Javascript_Variable_Definition id = new Javascript_Variable_Definition();
+			id.setValue(names.get(i));
+			param.param.setWhich(id);
+			if (types != null && types.get(i) != null)
+			{
+				param.tsType = TS_TypeAnnotation.generateAnnotation(types.get(i));
+				param.tsType.setPresent(true);
+			}
+			many.params.addPrimaryElement(param);
+		}
+
+		Javascript_LambdaFunction lambda = new Javascript_LambdaFunction();
+		lambda.params = new Javascript_LambdaParams();
+		lambda.params.setWhich(many);
+		lambda.body = new Javascript_LambdaBody();
+		if (exprBody != null)
+		{
+			lambda.body.setWhich(exprBody);
+		}
+		else
+		{
+			com.eagle.programmar.Javascript.Javascript_Function function = new com.eagle.programmar.Javascript.Javascript_Function();
+			function.newTypeScriptFunction(null, "lambda");
+			for (com.eagle.programmar.Javascript.Javascript_Statement stmt : body) if (stmt != null) function.addStatement(stmt);
+			lambda.body.setWhich(function.implementation.body);
+		}
+		lambda.setTransformationSource(source);
+		return com.eagle.programmar.Javascript.TypeScript.TypeScript_Generator.wrapExpression(lambda);
+	}
 }

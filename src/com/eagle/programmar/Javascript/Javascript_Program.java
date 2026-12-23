@@ -57,6 +57,7 @@ public class Javascript_Program extends AbstractLanguage
 		public @CHOICE Javascript_Function XXfunction;
 		public @CHOICE Javascript_Statement XXstatement;
 		public @CHOICE Javascript_Class XXclass;
+		public @CHOICE com.eagle.programmar.Javascript.TypeScript.TS_GeneratedText XXgenerated; // Never parsed: the TypeScript_Generator writes it (Dec 2026)
 	}
 
 	@Override

@@ -25,13 +25,18 @@ public class Rust_TryStatement extends TokenSequence implements AbstractStatemen
 	public @S(60) @NEWLINE Rust_GeneratedText last;
 
 	private @SKIP String _caught;
+	private @SKIP String _returnType;
+	private @SKIP String _onReturn;
+	private @SKIP boolean _flow = false; // A break or continue leaves the body
+	private @SKIP boolean _inTry = false; // This statement is itself in the body of a try, with no loop between
 
 	/** returnType: of the function this is in, () if none. onReturn: what passes a returned value on. */
 	public static Rust_Statement generateTry(Rust_Statement body, String returnType, String onReturn,
 			String caught, Rust_Statement handler, AbstractToken source)
 	{
 		Rust_TryStatement stmt = new Rust_TryStatement();
-		stmt.open = new Rust_GeneratedText("let attempt = (|| -> Result<Option<" + returnType + ">, Thrown>");
+		stmt._returnType = returnType;
+		stmt.setOpen();
 		stmt.body = body;
 		stmt.close = new Rust_GeneratedText(")();");
 		stmt._caught = caught;
@@ -48,8 +53,38 @@ public class Rust_TryStatement extends TokenSequence implements AbstractStatemen
 		between.setPresent(true);
 	}
 
+	private void setOpen()
+	{
+		open = new Rust_GeneratedText("let attempt = (|| -> Result<Option<" + (_flow ? "Flow<" + _returnType + ">" : _returnType) + ">, Thrown>");
+	}
+
 	public void setOnReturn(String onReturn)
 	{
-		ends = new Rust_GeneratedText("match attempt {\nOk(Some(value)) => " + onReturn + ",\nOk(None) => { }\nErr(" + _caught + ") =>");
+		_onReturn = onReturn;
+		String then = _flow ? "Ok(Some(Flow::Return(value))) => " + onReturn
+				+ ",\nOk(Some(Flow::Break)) => " + (_inTry ? "return Ok(Some(Flow::Break))" : "break")
+				+ ",\nOk(Some(Flow::Continue)) => " + (_inTry ? "return Ok(Some(Flow::Continue))" : "continue")
+				: "Ok(Some(value)) => " + onReturn;
+		ends = new Rust_GeneratedText("match attempt {\n" + then + ",\nOk(None) => { }\nErr(" + _caught + ") =>");
+	}
+
+	/** The body has a break or continue for a loop this try is in */
+	public void setFlow()
+	{
+		_flow = true;
+		setOpen();
+		setOnReturn(_onReturn);
+	}
+
+	public boolean hasFlow()
+	{
+		return _flow;
+	}
+
+	/** This try has no loop between it and the one it is in */
+	public void setInTry()
+	{
+		_inTry = true;
+		setOnReturn(_onReturn);
 	}
 }

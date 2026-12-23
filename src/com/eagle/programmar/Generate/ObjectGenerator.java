@@ -33,8 +33,8 @@ public interface ObjectGenerator<Stmt extends AbstractStatement, Expr extends Ab
 	default Type newShapeType(Shape shape, AbstractToken source) { throw noWord("the type " + shape); }
 
 	/**
-	 * A list, dictionary or object about to be known by one more name: assigned from a variable or
-	 * field, passed, returned. Not for one just made. Targets that share by themselves give it back.
+	 * A list, dictionary, object, tuple or Nullable about to be known by one more name: assigned from
+	 * a variable or field, passed, returned. Not for one just made. Targets that share by themselves give it back.
 	 */
 	default Expr newShared(Expr value, AbstractToken source) { throw noWord("sharing a list or an object"); }
 
@@ -204,7 +204,8 @@ public interface ObjectGenerator<Stmt extends AbstractStatement, Expr extends Ab
 	default Expr newMapFind(Expr map, Expr key, AbstractToken source) { throw noWord("looking up a dictionary"); }
 
 	// Variables of the whole program, of any shape: static fields too. Declared anywhere, set by an
-	// ordinary statement where the source gives it its first value. Names are unique in the program.
+	// ordinary statement where the source gives it its first value. Its name is like no other in the
+	// program, a local variable or parameter included, whatever the case of the letters.
 
 	default void addGlobal(String name, Type type, AbstractToken source) { throw noWord("a global variable"); }
 
@@ -220,7 +221,9 @@ public interface ObjectGenerator<Stmt extends AbstractStatement, Expr extends Ab
 	/** By a number, Integer or Double, below zero when the first goes first. The elements are called first and second in order. */
 	default Stmt newListSortByOrder(Expr list, String first, String second, Type element, Expr order, AbstractToken source) { throw noWord("sorting a list by a comparison"); }
 
-	// Tuples. Shape: Tuple(S1,S2,...). Values, never changed; ModernGenerator has newTupleExpression.
+	// Tuples. Shape: Tuple(S1,S2,...). Values, never changed.
+
+	default Expr newTuple(ArrayList<Expr> values, AbstractToken source) { throw noWord("a tuple"); }
 
 	/** An element of a tuple, counted from zero */
 	default Expr newTupleGet(Expr tuple, int index, AbstractToken source) { throw noWord("an element of a tuple"); }

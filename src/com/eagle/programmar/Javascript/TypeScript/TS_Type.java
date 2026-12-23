@@ -143,7 +143,7 @@ public class TS_Type extends TokenSequence implements AbstractType
 	public static TS_Type newArrayType(TS_Type element)
 	{
 		TS_Type newType = element;
-		if (element.first.first.primary.getWhich() instanceof TS_FunctionType)
+		if (element.first.first.primary.getWhich() instanceof TS_FunctionType || element.more != null)
 		{
 			TS_PrimaryType primary = new TS_PrimaryType();
 			primary.setWhich(TS_ParenType.generateParentheses(element));
@@ -161,6 +161,24 @@ public class TS_Type extends TokenSequence implements AbstractType
 		TS_TypeSuffix suffix = new TS_TypeSuffix();
 		suffix.setWhich(array);
 		postfix.suffixes.addToken(suffix);
+		return newType;
+	}
+
+	// T | null
+	public static TS_Type newNullableType(TS_Type type)
+	{
+		TS_Type newType = type;
+		if (type.first.first.primary.getWhich() instanceof TS_FunctionType)
+		{
+			TS_PrimaryType primary = new TS_PrimaryType();
+			primary.setWhich(TS_ParenType.generateParentheses(type));
+			newType = newType(primary);
+		}
+		TS_MoreUnion orNull = new TS_MoreUnion();
+		orNull.type = newPrimitiveType("null").first;
+		newType.more = new TokenList<TS_MoreUnion>();
+		newType.more.setPresent(true);
+		newType.more.addToken(orNull);
 		return newType;
 	}
 
