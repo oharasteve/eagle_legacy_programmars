@@ -55,6 +55,15 @@ public enum Operation
 	FIXED_HALF_UP_DECIMAL(2), // (Double, decimals) String: Java's %.2f, which rounds the number as it is printed
 	GROUP_THOUSANDS(1), // (text of a number) String, with commas: 1,234,567.5
 
+	// Decimal numbers, held as their text: "12.50". How many decimals it has is part of the value. All of this is
+	// what .NET's decimal does, and was compared with it; compare two of them with DECIMAL_COMPARE, never as text.
+	DECIMAL_ADD(2), DECIMAL_SUBTRACT(2), DECIMAL_MULTIPLY(2), DECIMAL_DIVIDE(2), DECIMAL_REMAINDER(2), // (decimal, decimal) decimal
+	DECIMAL_COMPARE(2), // (decimal, decimal) Integer: -1, 0 or 1, and 1.0 is 1.00
+	DECIMAL_ROUND(3), // (decimal, decimals, "EVEN" | "AWAY" | "DOWN" | "UP" | "FLOOR" | "CEILING") decimal: one with fewer decimals stays as it is
+	DECIMAL_FIXED(2), // (decimal, decimals) String: F2, a half going away from zero
+	DECIMAL_FROM_DOUBLE(1), // (Double) decimal, to 15 digits
+	DECIMAL_TO_DOUBLE(1), // (decimal) Double
+
 	// Doubles to a Double
 	SQRT(1), POW(2), EXP(1), LOG(1), LOG10(1), LOG2(1), SIN(1), COS(1), TAN(1), ASIN(1), ACOS(1), ATAN(1), ATAN2(2), HYPOT(2),
 	FLOOR(1), CEILING(1), TRUNCATE(1),

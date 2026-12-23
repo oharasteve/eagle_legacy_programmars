@@ -2048,8 +2048,11 @@ public class Rust_Generator
 			return true;
 		case TEXT_INDEX_OF:
 			return arg < 2;
-		case GROUP_THOUSANDS:
+		case GROUP_THOUSANDS: case DECIMAL_TO_DOUBLE:
+		case DECIMAL_ADD: case DECIMAL_SUBTRACT: case DECIMAL_MULTIPLY: case DECIMAL_DIVIDE: case DECIMAL_REMAINDER: case DECIMAL_COMPARE:
 			return true;
+		case DECIMAL_ROUND: case DECIMAL_FIXED:
+			return arg != 1;
 		default:
 			return arg == 0 && op.name().startsWith("TEXT_");
 		}
@@ -2099,7 +2102,7 @@ public class Rust_Generator
 			for (int i = 0; i < given.length; i++)
 			{
 				given[i] = isText(op, i) ? lend(args.get(i)) : args.get(i);
-				if (i == 0 && (op.name().startsWith("DOUBLE_TEXT") || op.name().startsWith("FIXED") || op == Operation.ROUND_HALF_UP)) given[i] = asDouble(given[i]);
+				if (i == 0 && (op.name().startsWith("DOUBLE_TEXT") || op.name().startsWith("FIXED") || op == Operation.ROUND_HALF_UP || op == Operation.DECIMAL_FROM_DOUBLE)) given[i] = asDouble(given[i]);
 			}
 			return call(op.name().toLowerCase(), source, given);
 		}
