@@ -64,9 +64,15 @@ public class Javascript_Program extends AbstractLanguage
 			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
 	{
 		// First (and only) pass, transform the main method
+		boolean mainIsEntry = mainIsEntry(generator.mainName());
 		for (Javascript_TopElement elt1 : elements._elements)
 		{
 			AbstractToken which1 = elt1.getWhich();
+			if (which1 instanceof Javascript_Statement && (isDirective((Javascript_Statement) which1)
+					|| (mainIsEntry && isCallTo((Javascript_Statement) which1, generator.mainName()))))
+			{
+				continue; // 'use strict', or the call of a main that is the target's own entry (Dec 2026)
+			}
 			if (which1 instanceof EagleTransformableFunction)
 			{
 				EagleTransformableFunction transformable = (EagleTransformableFunction) which1;
@@ -79,6 +85,10 @@ public class Javascript_Program extends AbstractLanguage
 				if (which2 instanceof Javascript_Data)
 				{
 					Javascript_Data data = (Javascript_Data) which2;
+					if (Javascript_FunctionValues.transformNamedArrow(transformer, generator, data))
+					{
+						continue; // const f = (x) => ...: a named function (Dec 2026)
+					}
 					StaticEnum isConst = StaticEnum.NONE;
 					if (data.type.getWhich() instanceof Javascript_KeywordChoice)
 					{
@@ -109,6 +119,65 @@ public class Javascript_Program extends AbstractLanguage
 		}
 
 		return generator.getTransformedProgram();
+	}
+
+	/** 'use strict' and the like: a string on its own, which says nothing to another language. */
+	private static boolean isDirective(Javascript_Statement stmt)
+	{
+		if (!(stmt.getWhich() instanceof com.eagle.programmar.Javascript.Statements.Javascript_ExpressionStmt)) return false;
+		com.eagle.programmar.Javascript.Statements.Javascript_ExpressionStmt es = (com.eagle.programmar.Javascript.Statements.Javascript_ExpressionStmt) stmt.getWhich();
+		return es.expression.getWhich() instanceof com.eagle.programmar.Javascript.Terminals.Javascript_Literal
+				&& (es.moreStatements == null || es.moreStatements.size() == 0);
+	}
+
+	/** name(); with no arguments. */
+	private static boolean isCallTo(Javascript_Statement stmt, String name)
+	{
+		if (!(stmt.getWhich() instanceof com.eagle.programmar.Javascript.Statements.Javascript_ExpressionStmt)) return false;
+		com.eagle.programmar.Javascript.Statements.Javascript_ExpressionStmt es = (com.eagle.programmar.Javascript.Statements.Javascript_ExpressionStmt) stmt.getWhich();
+		if (es.moreStatements != null && es.moreStatements.size() > 0) return false;
+		if (!(es.expression.getWhich() instanceof com.eagle.programmar.Javascript.Expressions.Javascript_FunctionCall)) return false;
+		com.eagle.programmar.Javascript.Expressions.Javascript_FunctionCall call = (com.eagle.programmar.Javascript.Expressions.Javascript_FunctionCall) es.expression.getWhich();
+		return Javascript_Transform.qualifierCount(call.functionName) == 0 && name.equals(Javascript_Variable.firstName(call.functionName))
+				&& JsRuntime.count(call.arguments.expressions) == 0
+				&& !JsRuntime.has(call.moreCalls);
+	}
+
+	/**
+	 * function main() { ... } called once at the top, with nothing else to run there: when the
+	 * target's entry point has the same name, main itself is the entry (else there would be two).
+	 */
+	private boolean mainIsEntry(String mainName)
+	{
+		boolean hasMain = false;
+		int calls = 0;
+		for (Javascript_TopElement elt : elements._elements)
+		{
+			AbstractToken which = elt.getWhich();
+			if (which instanceof Javascript_Statement && ((Javascript_Statement) which).getWhich() instanceof Javascript_Function)
+			{
+				which = ((Javascript_Statement) which).getWhich();
+			}
+			if (which instanceof Javascript_Function)
+			{
+				Javascript_Function.Javascript_FunctionImplementation impl = ((Javascript_Function) which).implementation;
+				if (impl.id != null && impl.id.isPresent() && mainName.equals(impl.id.getValue()))
+				{
+					if (impl.params != null && impl.params.isPresent()) return false;
+					hasMain = true;
+				}
+			}
+			else if (which instanceof Javascript_Statement)
+			{
+				Javascript_Statement stmt = (Javascript_Statement) which;
+				if (isDirective(stmt)) continue;
+				if (isCallTo(stmt, mainName)) { calls++; continue; }
+				if (stmt.getWhich() instanceof Javascript_Data && ((Javascript_Data) stmt.getWhich()).type.getWhich() instanceof Javascript_KeywordChoice
+						&& "const".equals(((Javascript_KeywordChoice) ((Javascript_Data) stmt.getWhich()).type.getWhich()).getValue())) continue; // constants
+				return false;
+			}
+		}
+		return hasMain && calls == 1;
 	}
 
 	@Override

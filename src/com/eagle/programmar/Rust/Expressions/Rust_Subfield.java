@@ -10,6 +10,6 @@ import com.eagle.tokens.punctuation.PunctuationPeriod;
 public class Rust_Subfield extends PrecedenceOperator
 {
 	public @S(10) Rust_Expression left = new Rust_Expression(this, AllowedPrecedence.ATLEAST);
-	public @S(20) PunctuationPeriod dot;
-	public @S(30) Rust_Expression right = new Rust_Expression(this, AllowedPrecedence.HIGHER);
+	public @S(20) @NOSPACE PunctuationPeriod dot;
+	public @S(30) @NOSPACE Rust_Expression right = new Rust_Expression(this, AllowedPrecedence.HIGHER);
 }

@@ -33,7 +33,7 @@ public class Javascript_MathFloor extends PrimaryOperator
 	public void interpret(EagleInterpreter interpreter)
 	{
 		double val = interpreter.getDoubleValue(expr);
-		interpreter.pushInt((int) val);
+		interpreter.pushInt((int) Math.floor(val));
 	}
 
 	@Override

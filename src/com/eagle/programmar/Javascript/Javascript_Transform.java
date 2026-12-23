@@ -10,6 +10,7 @@ import com.eagle.generate.SubscriptEnum;
 import com.eagle.generate.SubstringECEnum;
 import com.eagle.generate.SubstringSCEnum;
 import com.eagle.generate.TypeEnum;
+import com.eagle.programmar.Generate.ModernGenerator;
 import com.eagle.programmar.Javascript.Javascript_Variable.Javascript_VariableQualifier;
 import com.eagle.programmar.Javascript.Javascript_Variable.Javascript_VariableQualifier.Javascript_VarField;
 import com.eagle.programmar.Javascript.Symbols.Javascript_Identifier_Reference;
@@ -59,7 +60,12 @@ public final class Javascript_Transform
 			Javascript_Variable v, int use, AbstractToken site)
 	{
 		String name = identifier(v);
-		if (use == 0) return generator.newVariableExpression(name, SubscriptEnum.FIRST_IS_ZERO, null, site);
+		if (use == 0)
+		{
+			AbstractExpression function = Javascript_FunctionValues.functionReference(transformer, generator, v, site);
+			if (function != null) return function;
+			return generator.newVariableExpression(name, SubscriptEnum.FIRST_IS_ZERO, null, site);
+		}
 		AbstractToken first = qualifier(v, 0);
 		AbstractExpression base;
 		if (first instanceof Javascript_Subscript)
@@ -94,6 +100,14 @@ public final class Javascript_Transform
 		if (q instanceof Javascript_VarField) return "." + fieldName(q);
 		if (q instanceof Javascript_Subscript) return "[...]";
 		return " " + q.getClass().getSimpleName();
+	}
+
+	/** The first name is not declared in the program (Math, Number, JSON: the built-in objects). */
+	public static boolean isGlobal(Javascript_Variable v)
+	{
+		AbstractToken which = v.firstId.getWhich();
+		return which instanceof Javascript_Identifier_Reference
+				&& ((Javascript_Identifier_Reference) which).searchForDefinition() == null;
 	}
 
 	/** console.log(a, b): one line, the pieces separated by a space, as node prints them. */
@@ -146,10 +160,38 @@ public final class Javascript_Transform
 		}
 		String method = fieldName(last);
 		AbstractExpression receiver = variable(transformer, generator, v, n - 1, site);
+		return methodOn(transformer, generator, receiver, n == 1 ? identifier(v) : null, n == 1 && isGlobal(v), method, args, site);
+	}
+
+	/**
+	 * receiver.method(args) on any receiver; name is the receiver's when it is a plain name (else
+	 * null), global when that name is one of the built-in objects (Dec 2026, from method above).
+	 */
+	public static AbstractExpression methodOn(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			AbstractExpression receiver, String name, boolean global, String method, ArrayList<Javascript_Expression> args, AbstractToken site)
+	{
 		ArrayList<AbstractExpression> a = new ArrayList<AbstractExpression>();
 		for (Javascript_Expression arg : args) a.add(transformer.transformExpression(generator, arg));
+		if (global)
+		{
+			// Math.trunc(x), Number.isInteger(x): the built-in objects, when the program has not redefined them (Dec 2026)
+			switch (name + "." + method + "/" + a.size())
+			{
+			case "Math.trunc/1":
+				return generator.newTruncateExpression(a.get(0), site);
+			case "Number.isInteger/1":
+				return ModernGenerator.of(generator, "Number.isInteger").newIsIntegerFunction(a.get(0), site);
+			default:
+				break;
+			}
+		}
 		switch (method + "/" + a.size())
 		{
+		case "trimEnd/0":
+			// a new string, as trim/0 below
+			return generator.newStringFunction(TypeEnum.STRING,
+					ModernGenerator.of(generator, "trimEnd").newTrimEndFunction(receiver, site), site);
 		case "trim/0":
 			// JavaScript's trim gives a new string; Rust's gives a borrowed slice, so ask for a string
 			return generator.newStringFunction(TypeEnum.STRING, generator.newTrimFunction(receiver, site), site);
@@ -160,8 +202,8 @@ public final class Javascript_Transform
 			return generator.newEndsWithFunction(receiver, a.get(0), site);
 		case "indexOf/1":
 		case "indexOf/2":
-			if (n != 1) break;
-			return generator.newIndexOfFunction(generator.newVariable(identifier(v)), a.get(0), a.size() > 1 ? a.get(1) : null, SubstringSCEnum.FIRST_CHAR_IS_ZERO, site);
+			if (name == null) break;
+			return generator.newIndexOfFunction(generator.newVariable(name), a.get(0), a.size() > 1 ? a.get(1) : null, SubstringSCEnum.FIRST_CHAR_IS_ZERO, site);
 		case "substring/1":
 			return generator.newSubstringFunction(receiver, a.get(0), SubstringSCEnum.FIRST_CHAR_IS_ZERO, SubstringECEnum.TO_END, null, false, site);
 		case "substring/2":

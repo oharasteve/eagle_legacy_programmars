@@ -188,8 +188,9 @@ public class Rust_AdditiveExpression extends PrecedenceOperator
 			add.right = Rust_BorrowExpression.generateBorrow(add.right, add.right);
 			add.right = Rust_ToStringMethod.generateString(TypeEnum.OTHER, add.right, null);
 		}
-		else if (rightWhich instanceof Rust_ToStringMethod)
+		else if (rightWhich instanceof Rust_ToStringMethod || rightWhich instanceof Rust_FunctionCall)
 		{
+			// A call gives a String; a String takes only a &str on the right (calls: Dec 2026)
 			add.right = Rust_BorrowExpression.generateBorrow(add.right, add.right);
 		}
 		else if (rightWhich instanceof Rust_Number)

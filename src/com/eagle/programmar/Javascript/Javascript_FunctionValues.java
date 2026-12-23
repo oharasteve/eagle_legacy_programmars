@@ -17,6 +17,7 @@ import com.eagle.programmar.Javascript.Functions.Javascript_LambdaFunction;
 import com.eagle.programmar.Javascript.Functions.Javascript_LambdaFunction.Javascript_LambdaParam;
 import com.eagle.programmar.Javascript.Functions.Javascript_LambdaFunction.Javascript_LambdaParams.Javascript_LambdaManyParams;
 import com.eagle.programmar.Javascript.Statements.Javascript_ReturnStatement;
+import com.eagle.programmar.Javascript.Symbols.Javascript_Function_Definition;
 import com.eagle.programmar.Javascript.Symbols.Javascript_Identifier_Reference;
 import com.eagle.programmar.Javascript.Symbols.Javascript_Variable_Definition;
 import com.eagle.programmar.Javascript.Terminals.Javascript_Number;
@@ -234,6 +235,124 @@ public final class Javascript_FunctionValues
 		}
 		if (w instanceof Javascript_Number) return ((Javascript_Number) w).getValue().contains(".") ? TypeEnum.DOUBLE : TypeEnum.INTEGER;
 		return null;
+	}
+
+	// ------------------------------------------------------------------ named arrows
+
+	/**
+	 * `const f = (x) => ...` written at the top of a program: the arrow function, or null. Such a
+	 * name is never reassigned, so it means what `function f(x) { ... }` means (Dec 2026).
+	 */
+	public static Javascript_LambdaFunction namedArrow(Javascript_Data data)
+	{
+		if (!(data.type.getWhich() instanceof com.eagle.programmar.Javascript.Terminals.Javascript_KeywordChoice)) return null;
+		if (!"const".equals(((com.eagle.programmar.Javascript.Terminals.Javascript_KeywordChoice) data.type.getWhich()).getValue())) return null;
+		if (!(data.target.getWhich() instanceof Javascript_Variable_Definition)) return null;
+		if (data.init == null || !data.init.isPresent() || (data.moreVars != null && data.moreVars.size() > 0)) return null;
+		AbstractToken t = data.init.expr.getWhich();
+		return t instanceof Javascript_LambdaFunction ? (Javascript_LambdaFunction) t : null;
+	}
+
+	/** The name a top-level arrow is declared under, when an expression names one; else null. */
+	public static Javascript_LambdaFunction namedArrowOf(DefinitionInterface def)
+	{
+		if (!(def instanceof Javascript_Variable_Definition)) return null;
+		for (AbstractToken t = ((AbstractToken) def).getParent(); t != null; t = t.getParent())
+		{
+			if (t instanceof Javascript_Data)
+			{
+				Javascript_Data data = (Javascript_Data) t;
+				if (data.target.getWhich() != def || !(data.getParent() instanceof Javascript_Statement)) return null;
+				if (!(data.getParent().getParent() instanceof Javascript_Program.Javascript_TopElement)) return null;
+				return namedArrow(data);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * A top-level `const f = (x) => ...` as the named function it means, typed from the profile:
+	 * false (nothing added) when the profile cannot type it, so the caller keeps the closure.
+	 */
+	public static boolean transformNamedArrow(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			Javascript_Data data)
+	{
+		Javascript_LambdaFunction lambda = namedArrow(data);
+		if (lambda == null) return false;
+		TypeEnum ret = transformer.findReturnMetric(lambda);
+		if (ret == null || ret == TypeEnum.TOKEN || ret == TypeEnum.OTHER) return false;
+		Shape shape = shape(lambda);
+		ArrayList<AbstractType> types = new ArrayList<AbstractType>();
+		for (Javascript_Variable_Definition p : shape.params)
+		{
+			AbstractType t = typeOrNull(generator, transformer.findAssignMetric(p), p);
+			if (t == null) return false;
+			types.add(t);
+		}
+		String name = ((Javascript_Variable_Definition) data.target.getWhich()).getValue();
+		generator.addMethod(generator.transformType(ret, null, lambda), name, data);
+		generator.addMethodName(name);
+		for (int i = 0; i < shape.params.size(); i++) generator.addMethodParameter(types.get(i), shape.params.get(i).getValue());
+		ArrayList<AbstractStatement> body = new ArrayList<AbstractStatement>();
+		if (shape.expr != null)
+		{
+			AbstractExpression value = transformer.transformExpression(generator, shape.expr);
+			body.add(ret == TypeEnum.VOID ? generator.newExpressionStatement(value, lambda) : generator.newReturnStatement(value, lambda));
+		}
+		else
+		{
+			for (Javascript_Statement s : statements(shape.block))
+			{
+				ArrayList<AbstractStatement> stmts = transformer.transformStatement(generator, s.getWhich());
+				if (stmts != null) body.addAll(stmts);
+			}
+		}
+		generator.addStatement(generator.newBlockStatement(body, lambda), lambda);
+		generator.doneMethod();
+		return true;
+	}
+
+	/**
+	 * A named function used as a value, not called (`[thousFunc, 1000, 3]`): the generator's
+	 * function reference, typed from the profile. Null when the name is not a function of the
+	 * program's top level or the profile cannot type it (the caller then reads it as a variable).
+	 */
+	public static AbstractExpression functionReference(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator,
+			Javascript_Variable v, AbstractToken site)
+	{
+		if (!(generator instanceof ModernGenerator) || !(v.firstId.getWhich() instanceof Javascript_Identifier_Reference)) return null;
+		Javascript_Identifier_Reference id = (Javascript_Identifier_Reference) v.firstId.getWhich();
+		DefinitionInterface def = id.searchForDefinition();
+		ArrayList<TypeEnum> paramTypes = new ArrayList<TypeEnum>();
+		TypeEnum ret;
+		Javascript_LambdaFunction lambda = namedArrowOf(def);
+		if (lambda != null)
+		{
+			for (Javascript_Variable_Definition p : shape(lambda).params) paramTypes.add(transformer.findAssignMetric(p));
+			ret = transformer.findReturnMetric(lambda);
+		}
+		else if (def instanceof Javascript_Function_Definition && ((AbstractToken) def).getParent() instanceof Javascript_Function.Javascript_FunctionImplementation)
+		{
+			Javascript_Function.Javascript_FunctionImplementation impl = (Javascript_Function.Javascript_FunctionImplementation) ((AbstractToken) def).getParent();
+			ArrayList<TypeEnum> args = transformer.findArgumentsMetric(impl.id);
+			if (args == null) return null;
+			paramTypes.addAll(args);
+			ret = transformer.findReturnMetric(impl.id);
+			if (ret == null) ret = TypeEnum.VOID;
+		}
+		else return null;
+		if (ret == null || ret == TypeEnum.TOKEN || ret == TypeEnum.OTHER) return null;
+		ArrayList<AbstractType> params = new ArrayList<AbstractType>();
+		for (TypeEnum t : paramTypes)
+		{
+			AbstractType type = typeOrNull(generator, t, site);
+			if (type == null) return null;
+			params.add(type);
+		}
+		AbstractType returns = ret == TypeEnum.VOID ? null : generator.transformType(ret, null, site);
+		return ModernGenerator.of(generator, "a function used as a value").newFunctionReference(id.getValue(), params, returns, site);
 	}
 
 	// ------------------------------------------------------------------ declarations

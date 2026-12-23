@@ -3,6 +3,16 @@
 
 package com.eagle.programmar.Javascript.Statements;
 
+import java.util.ArrayList;
+
+import com.eagle.generate.EagleGenerator;
+import com.eagle.programmar.Generate.ModernGenerator;
+import com.eagle.tokens.interfaces.AbstractExpression;
+import com.eagle.tokens.interfaces.AbstractStatement;
+import com.eagle.tokens.interfaces.AbstractType;
+import com.eagle.tokens.interfaces.AbstractVariable;
+import com.eagle.transform.EagleTransformableStatement;
+import com.eagle.transform.EagleTransformer;
 import com.eagle.metrics.ForLoopMetrics;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult.Eagle_Statement_Result;
@@ -30,7 +40,7 @@ import com.eagle.tokens.punctuation.PunctuationLeftParen;
 import com.eagle.tokens.punctuation.PunctuationRightBracket;
 import com.eagle.tokens.punctuation.PunctuationRightParen;
 
-public class Javascript_ForEachStatement extends TokenSequence implements EagleRunnableWithResult
+public class Javascript_ForEachStatement extends TokenSequence implements EagleRunnableWithResult, EagleTransformableStatement
 {
 	public @S(10) @DOC("js_loop_for.asp") Javascript_Keyword FOR = new Javascript_Keyword("for");
 	public @S(20) PunctuationLeftParen leftParen;
@@ -61,6 +71,37 @@ public class Javascript_ForEachStatement extends TokenSequence implements EagleR
 			public @CHOICE PunctuationColon XXcolon;
 			public @CHOICE Javascript_KeywordChoice XXIN = new Javascript_KeywordChoice("in", "of");
 		}
+	}
+
+	/** for (const x of items) and for (const [a, b] of items): the generator's for-each loop (Dec 2026) */
+	@Override
+	public AbstractStatement transformStatement(EagleTransformer transformer,
+			EagleGenerator<AbstractStatement, AbstractExpression, AbstractVariable, AbstractType> generator)
+	{
+		Javascript_ForCollectionStatement spec = forCollection;
+		if (spec.inOrColon.getWhich() instanceof com.eagle.tokens.TerminalToken
+				&& "in".equals(((com.eagle.tokens.TerminalToken) spec.inOrColon.getWhich()).getValue()))
+		{
+			throw new RuntimeException("Cannot translate for (... in ...) over the keys of an object yet: " + this);
+		}
+		boolean declares = spec.varType != null && spec.varType.isPresent() && !(spec.varType.getWhich() instanceof Javascript_Variable);
+		if (!declares)
+		{
+			throw new RuntimeException("Cannot translate a for-of loop that assigns a variable declared before it yet: " + this);
+		}
+		ArrayList<String> names = new ArrayList<String>();
+		if (spec.forVars != null && spec.forVars.isPresent())
+		{
+			for (int i = 0; i < spec.forVars.vars.getPrimaryCount(); i++) names.add(spec.forVars.vars.getPrimaryElement(i).getValue());
+		}
+		else
+		{
+			Javascript_Variable v = spec.forVar != null && spec.forVar.isPresent() ? spec.forVar : (Javascript_Variable) spec.varType.getWhich();
+			names.add(Javascript_Variable.firstName(v));
+		}
+		AbstractExpression collection = transformer.transformExpression(generator, spec.collection);
+		ArrayList<AbstractStatement> actions = transformer.transformStatement(generator, action.statement.getWhich());
+		return ModernGenerator.of(generator, "a for-each loop").newForEachStatement(names, collection, actions, this);
 	}
 
 	@Override

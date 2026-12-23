@@ -5,6 +5,9 @@ package com.eagle.programmar.Rust;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import com.eagle.tokens.punctuation.PunctuationComma;
+import com.eagle.tokens.SeparatedList;
+import com.eagle.programmar.Rust.Functions.Rust_MethodCall;
 
 import com.eagle.core.AbstractLanguage;
 import com.eagle.generate.AdditiveEnum;
@@ -862,5 +865,76 @@ public class Rust_Generator
 	public Rust_Type newFunctionType(ArrayList<Rust_Type> params, Rust_Type returns, AbstractToken source)
 	{
 		return Rust_Type.transformFunctionType(params, returns);
+	}
+
+	// ================ ModernGenerator, Dec 2026 ================
+
+	@Override
+	public Rust_Statement newForEachStatement(ArrayList<String> names, Rust_Expression collection,
+			ArrayList<Rust_Statement> actions, AbstractToken source)
+	{
+		return com.eagle.programmar.Rust.Statements.Rust_ForEachStatement.generateForEach(names, collection, actions, source);
+	}
+
+	/** [(a, b), (c, d)]: by value, so a for loop binds the items themselves */
+	@Override
+	public Rust_Expression newTupleArray(ArrayList<ArrayList<Rust_Expression>> rows, AbstractToken source)
+	{
+		ArrayList<AbstractExpression> tuples = new ArrayList<AbstractExpression>();
+		for (ArrayList<Rust_Expression> row : rows)
+		{
+			Rust_ParenthesizedExpression tuple = new Rust_ParenthesizedExpression();
+			tuple.leftParen = new PunctuationLeftParen();
+			tuple.expressions = new SeparatedList<Rust_Expression, PunctuationComma>();
+			for (int i = 0; i < row.size(); i++)
+			{
+				if (i > 0) tuple.expressions.addSecondaryElement(new PunctuationComma());
+				tuple.expressions.addPrimaryElement(row.get(i));
+			}
+			tuple.rightParen = new PunctuationRightParen();
+			tuple.setTransformationSource(source);
+			tuples.add(wrapExpression(tuple));
+		}
+		Rust_Expression array = Rust_ExpressionArray.generateArray(tuples, source);
+		((Rust_ExpressionArray) array.getWhich()).ampersand = null;
+		return array;
+	}
+
+	/** name as fn(i32) -> String: in a tuple or an array the function items must share one type */
+	@Override
+	public Rust_Expression newFunctionReference(String name, ArrayList<Rust_Type> params, Rust_Type returns,
+			AbstractToken source)
+	{
+		Rust_VariableExpression var = new Rust_VariableExpression();
+		var.variable = new Rust_Variable();
+		var.variable.var = new com.eagle.programmar.Rust.Symbols.Rust_Identifier_Reference();
+		var.variable.var.setValue(name);
+		Rust_AsExpression as = new Rust_AsExpression();
+		as.expression = wrapExpression(var);
+		as.type = new com.eagle.programmar.Rust.Expressions.Rust_TypeExpression();
+		as.type.type = Rust_Type.transformFnPointerType(params, returns);
+		as.setTransformationSource(source);
+		return wrapExpression(as);
+	}
+
+	@Override
+	public Rust_Statement newInferredDeclaration(String name, Rust_Expression initial, AbstractToken source)
+	{
+		return wrapStatement(Rust_LetStatement.newInferredDeclaration(name, initial, source));
+	}
+
+	@Override
+	public Rust_Expression newTrimEndFunction(Rust_Expression expr, AbstractToken source)
+	{
+		return Rust_MethodCall.generateMethodCall(expr, "trim_end", new ArrayList<Rust_Expression>(), source);
+	}
+
+	/** (x as f64).fract() == 0.0: false for NaN and the infinities, as in JavaScript */
+	@Override
+	public Rust_Expression newIsIntegerFunction(Rust_Expression expr, AbstractToken source)
+	{
+		Rust_Expression asDouble = Rust_AsExpression.generateAsExpr(expr, Rust_Type.newPrimitiveType("f64"), source);
+		Rust_Expression fract = Rust_MethodCall.generateMethodCall(asDouble, "fract", new ArrayList<Rust_Expression>(), source);
+		return Rust_RelationalExpression.generateRelational(null, fract, RelationalEnum.EQUALS, newNumberExpression("0.0", source), source);
 	}
 }
