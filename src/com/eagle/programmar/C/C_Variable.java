@@ -5,11 +5,9 @@ package com.eagle.programmar.C;
 
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.math.EagleArray;
-import com.eagle.math.EagleValue;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Symbols.C_Identifier_Reference;
 import com.eagle.programmar.C.Terminals.C_Punctuation;
-import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenChooser;
 import com.eagle.tokens.TokenList;
 import com.eagle.tokens.TokenSequence;
@@ -79,24 +77,7 @@ public class C_Variable extends TokenSequence implements EagleRunnable, Abstract
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		AbstractToken which = firstId.getWhich();
-		if (!(which instanceof C_Identifier_Reference))
-		{
-			throw new RuntimeException("Unable to handle " + which);
-		}
-		C_Identifier_Reference id = (C_Identifier_Reference) which;
-
-		if (subscript != null && subscript.size() > 0)
-		{
-			EagleArray arry = (EagleArray) interpreter.findSymbol(id.getValue());
-			C_Subscript subscr = subscript._elements.get(0);
-			int sub = interpreter.getIntValue(subscr.expr);
-			interpreter.pushEagleValue(arry.getValue(sub));
-		}
-		else
-		{
-			EagleValue value = interpreter.findSymbol(id.getValue());
-			interpreter.pushEagleValue(value);
-		}
+		// An array used as a value is a pointer to its first element
+		interpreter.pushEagleValue(C_Runtime.of(interpreter).readVariable(this, true));
 	}
 }

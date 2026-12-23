@@ -6,6 +6,8 @@ package com.eagle.programmar.C.Expressions;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.programmar.C.Runtime.C_CharPointer;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Terminals.C_Literal;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.TokenList;
@@ -21,15 +23,22 @@ public class C_Literals extends PrimaryOperator
 {
 	public @S(10) TokenList<C_Literal> literals;
 
+	private @SKIP C_CharPointer _literal = null;
+
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		StringBuffer sb = new StringBuffer();
-		for (C_Literal lit : literals._elements)
+		// A string literal is a read-only array of chars ending in a NUL; "a" "b" is "ab"
+		if (_literal == null)
 		{
-			sb.append(lit.removeQuotes());
+			StringBuffer sb = new StringBuffer();
+			for (C_Literal lit : literals._elements)
+			{
+				sb.append(C_Runtime.unescape(lit.removeQuotes()));
+			}
+			_literal = C_CharPointer.literal(sb.toString());
 		}
-		interpreter.pushStr(sb.toString());
+		interpreter.pushEagleValue(_literal);
 	}
 
 	@Override

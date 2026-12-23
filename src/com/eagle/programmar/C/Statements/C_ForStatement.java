@@ -19,6 +19,11 @@ import com.eagle.programmar.C.C_Variable;
 import com.eagle.programmar.C.Expressions.C_PostIncrementVariable;
 import com.eagle.programmar.C.Expressions.C_PreIncrementExpression;
 import com.eagle.programmar.C.Expressions.C_RelationalExpression;
+import com.eagle.programmar.C.Runtime.C_Indeterminate;
+import com.eagle.programmar.C.Runtime.C_Runtime;
+import com.eagle.programmar.C.Runtime.C_Runtime.C_Lvalue;
+import com.eagle.programmar.C.Runtime.C_TypeInfo;
+import com.eagle.programmar.C.Statements.C_ForStatement.C_ForLoopStatement.C_MoreLoopIncrements;
 import com.eagle.programmar.C.Symbols.C_Identifier_Reference;
 import com.eagle.programmar.C.Symbols.C_Variable_Definition;
 import com.eagle.programmar.C.Terminals.C_Comment;
@@ -148,28 +153,15 @@ public class C_ForStatement extends TokenSequence
 		if (body.getWhich() instanceof C_ForLoopStatement)
 		{
 			C_ForLoopStatement loop = (C_ForLoopStatement) body.getWhich();
+			C_Runtime runtime = C_Runtime.of(interpreter);
 
-			AbstractToken which = loop.loopVar.first().getWhich();
-			if (which instanceof C_ForWithType)
+			// Each part of for (init; condition; increment) may be left out
+			if (loop.loopVar != null && loop.loopVar.isPresent())
 			{
-				C_ForWithType whatforWith = (C_ForWithType) which;
-				EagleValue initial = interpreter.getEagleValue(whatforWith.equalsInit.initialExpr);
-				interpreter.setSymbol(whatforWith.variable, whatforWith.variable.getValue(), initial);
-			}
-			else if (which instanceof C_ForWithoutType)
-			{
-				C_ForWithoutType noType = (C_ForWithoutType) which;
-				EagleValue initial = interpreter.getEagleValue(noType.initialExpr);
-				C_Variable var = noType.variable;
-				if (var.firstId.getWhich() instanceof C_Identifier_Reference)
+				for (int k = 0; k < loop.loopVar.getPrimaryCount(); k++)
 				{
-					C_Identifier_Reference id = (C_Identifier_Reference) var.firstId.getWhich();
-					interpreter.setSymbol(id, id.getValue(), initial);
+					initialize(interpreter, runtime, loop.loopVar.getPrimaryElement(k).getWhich());
 				}
-			}
-			else
-			{
-				throw new RuntimeException("Cannot handle " + which);
 			}
 
 			if (_metrics == null)
@@ -181,8 +173,11 @@ public class C_ForStatement extends TokenSequence
 			Eagle_Statement_Result result = Eagle_Statement_Result.NORMAL;
 			while (true)
 			{
-				boolean keepGoing = interpreter.getBoolValue(loop.terminateCondition);
-				if (!keepGoing) break;
+				if (loop.terminateCondition != null && loop.terminateCondition.isPresent())
+				{
+					boolean keepGoing = interpreter.getBoolValue(loop.terminateCondition);
+					if (!keepGoing) break;
+				}
 
 				metric.iterate();
 
@@ -199,22 +194,81 @@ public class C_ForStatement extends TokenSequence
 					metric.continued();
 					result = Eagle_Statement_Result.NORMAL;
 				}
-				else if (result == Eagle_Statement_Result.RETURN)
+				else if (result == Eagle_Statement_Result.RETURN || result == Eagle_Statement_Result.THROW)
 				{
 					break;
 				}
 
-				interpreter.tryToInterpret(loop.increment);
+				// The value of each increment is thrown away
+				if (loop.increment != null && loop.increment.isPresent())
+				{
+					interpreter.getEagleValue(loop.increment);
+				}
+				if (loop.moreLoopIncrements != null && loop.moreLoopIncrements.isPresent())
+				{
+					for (C_MoreLoopIncrements more : loop.moreLoopIncrements._elements)
+					{
+						interpreter.getEagleValue(more.increment);
+					}
+				}
 			}
 
 			// Have to guess to see if it was backwards
-			boolean backwards = guessDirection(loop.terminateCondition, loop.increment);
+			boolean backwards = loop.terminateCondition != null && loop.terminateCondition.isPresent()
+					&& loop.increment != null && loop.increment.isPresent()
+					&& guessDirection(loop.terminateCondition, loop.increment);
 
 			_metrics.completedLoop(metric, backwards);
 			return result;
 		}
 
 		throw new RuntimeException("Unexpected for loop construct: " + body.getWhich());
+	}
+
+	// The first part of the for: int i = 0, i = 0, i++, ++i
+	private static void initialize(EagleInterpreter interpreter, C_Runtime runtime, AbstractToken which)
+	{
+		if (which instanceof C_ForWithType)
+		{
+			C_ForWithType withType = (C_ForWithType) which;
+			C_TypeInfo type = C_TypeInfo.of(runtime, withType.varType, 0);
+			EagleValue initial;
+			if (withType.equalsInit != null && withType.equalsInit.isPresent())
+			{
+				initial = runtime.convert(interpreter.getEagleValue(withType.equalsInit.initialExpr), type);
+			}
+			else
+			{
+				initial = new C_Indeterminate(withType.variable.getValue());
+			}
+			runtime.declare(withType.variable, withType.variable.getValue(), initial);
+		}
+		else if (which instanceof C_ForWithoutType)
+		{
+			C_ForWithoutType noType = (C_ForWithoutType) which;
+			C_Lvalue target = runtime.lvalueOf(noType.variable, noType.variable);
+			EagleValue val = interpreter.getEagleValue(noType.initialExpr);
+			String oper = noType.equals.getValue();
+			if (!oper.equals("=")) val = C_Runtime.compound(target.get(), oper.substring(0, 1), val);
+			runtime.assign(target, val);
+		}
+		else if (which instanceof C_PostIncrementVariable)
+		{
+			interpreter.getEagleValue(which);
+		}
+		else if (which instanceof C_ForPreIncr || which instanceof C_ForPostIncr)
+		{
+			C_Variable var = (which instanceof C_ForPreIncr) ? ((C_ForPreIncr) which).variable
+					: ((C_ForPostIncr) which).variable;
+			String incr = (which instanceof C_ForPreIncr) ? ((C_ForPreIncr) which).incr.getValue()
+					: ((C_ForPostIncr) which).incr.getValue();
+			C_Lvalue target = runtime.lvalueOf(var, var);
+			runtime.assign(target, C_Runtime.step(target.get(), incr.equals("++") ? 1 : -1));
+		}
+		else
+		{
+			throw new RuntimeException("Cannot handle " + which);
+		}
 	}
 
 	private static boolean guessDirection(C_Expression testExpr, C_Expression incrExpr)

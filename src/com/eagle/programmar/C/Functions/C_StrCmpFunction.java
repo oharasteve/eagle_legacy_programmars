@@ -8,8 +8,10 @@ import com.eagle.generate.RelationalEnum;
 import com.eagle.generate.TypeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.programmar.C.C_Expression;
+import com.eagle.programmar.C.Runtime.C_Library;
 import com.eagle.programmar.C.Terminals.C_Keyword;
 import com.eagle.programmar.C.Terminals.C_KeywordChoice;
 import com.eagle.programmar.C.Terminals.C_PunctuationChoice;
@@ -39,28 +41,34 @@ public class C_StrCmpFunction extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		String left = interpreter.getStrValue(str1);
-		String right = interpreter.getStrValue(str2);
+		EagleValue left = interpreter.getEagleValue(str1);
+		EagleValue right = interpreter.getEagleValue(str2);
 		int compare = -1;
 		switch (STRCMP.getValue())
 		{
 		case "strcmp":
 		default:
-			compare = left.compareTo(right);
+			compare = C_Library.strncmp(left, right, -1);
 			break;
 		case "strcasecmp":
 		case "stricmp":
-			compare = left.compareToIgnoreCase(right);
+			compare = C_Library.string(left).compareToIgnoreCase(C_Library.string(right));
 			break;
 		}
 
 		switch (operator.getValue())
 		{
-		case "==", ">=":
+		case "==":
 			interpreter.pushBool(compare == 0);
 			return;
-		case "!=", "<":
+		case "!=":
 			interpreter.pushBool(compare != 0);
+			return;
+		case "<":
+			interpreter.pushBool(compare < 0);
+			return;
+		case ">=":
+			interpreter.pushBool(compare >= 0);
 			return;
 		}
 

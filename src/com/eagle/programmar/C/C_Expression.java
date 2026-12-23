@@ -41,6 +41,7 @@ import com.eagle.programmar.C.Functions.C_ExitFunction;
 import com.eagle.programmar.C.Functions.C_FunctionName;
 import com.eagle.programmar.C.Functions.C_SizeOfExpr;
 import com.eagle.programmar.C.Functions.C_SizeOfType;
+import com.eagle.programmar.C.Functions.C_SizeOfUnary;
 import com.eagle.programmar.C.Functions.C_StrCatFunction;
 import com.eagle.programmar.C.Functions.C_StrCmpFunction;
 import com.eagle.programmar.C.Functions.C_StrCpyFunction;
@@ -66,6 +67,13 @@ public class C_Expression extends PrecedenceChooser
 	public C_Expression(PrecedenceOperator token, AllowedPrecedence allowed)
 	{
 		super(_operators, allowed, token.getClass());
+	}
+
+	// Added on the shane branch, Dec 2026: the operand of a unary operator (-x, !x, *p, &x, a cast,
+	// sizeof), which binds tighter than any binary operator but the postfix ones ([] . ->)
+	public C_Expression(Class<? extends PrecedenceOperator> cls, AllowedPrecedence allowed)
+	{
+		super(_operators, allowed, cls);
 	}
 
 	//
@@ -107,6 +115,7 @@ public class C_Expression extends PrecedenceChooser
 	public @P(310) C_AddressOfVariable addressOfVariable;
 	public @P(320) C_SizeOfType sizeOfType;
 	public @P(330) C_SizeOfExpr sizeOfExpr;
+	public @P(335) C_SizeOfUnary sizeOfUnary;
 	public @P(340) C_VaArgExpr vaArgExpr;
 	public @P(350) C_Parenthesized_Expression parenthesized_Expression;
 	public @P(360) C_StarExpression starExpression;

@@ -8,10 +8,13 @@ import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.math.EagleString;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.C.C_Expression;
-import com.eagle.programmar.C.C_Variable;
 import com.eagle.programmar.C.Expressions.C_VariableExpression;
+import com.eagle.programmar.C.Runtime.C_Library;
+import com.eagle.programmar.C.Runtime.C_Runtime;
+import com.eagle.programmar.C.Runtime.C_Runtime.C_Lvalue;
+import com.eagle.programmar.C.Runtime.C_Runtime.C_SymbolLvalue;
 import com.eagle.programmar.C.Symbols.C_Identifier_Reference;
 import com.eagle.programmar.C.Terminals.C_Keyword;
 import com.eagle.tokens.AbstractToken;
@@ -39,12 +42,14 @@ public class C_StrCpyFunction extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		C_Variable var = varExpr.variable;
-		C_Identifier_Reference id = (C_Identifier_Reference) var.firstId.getWhich();
-		String varName = id.getValue();
-		String str = interpreter.getStrValue(expr);
-		EagleString val = new EagleString(str);
-		interpreter.setSymbol(var, varName, val);
+		// Writes into the array the variable points to, where the caller sees it
+		C_Runtime runtime = C_Runtime.of(interpreter);
+		C_Lvalue target = runtime.lvalueOf(varExpr.variable, varExpr.variable);
+		EagleValue array = target.get();
+		EagleValue src = interpreter.getEagleValue(expr);
+		C_Library.call("strcpy", C_Library.list(C_Runtime.decay(array), src));
+		if (target instanceof C_SymbolLvalue) target.set(array); // The profile sees the variable assigned
+		interpreter.pushEagleValue(C_Runtime.decay(array));
 	}
 
 	@Override

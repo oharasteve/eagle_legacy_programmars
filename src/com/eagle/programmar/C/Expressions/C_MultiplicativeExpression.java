@@ -10,6 +10,7 @@ import com.eagle.interpret.EagleRunnable;
 import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator2Metrics;
 import com.eagle.programmar.C.C_Expression;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Terminals.C_PunctuationChoice;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -41,21 +42,7 @@ public class C_MultiplicativeExpression extends PrecedenceOperator
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
 
-		int leftInt = leftValue.forceIntegerValue();
-		int rightInt = rightValue.forceIntegerValue();
-		switch (oper)
-		{
-		case "*":
-			interpreter.pushInt(leftInt * rightInt);
-			return;
-		case "/":
-			interpreter.pushInt(leftInt / rightInt);
-			return;
-		case "%":
-			interpreter.pushInt(leftInt % rightInt);
-			return;
-		}
-		throw new RuntimeException("Unexpected multiplicative operator: " + oper);
+		interpreter.pushEagleValue(C_Runtime.multiplicative(leftValue, oper, rightValue));
 	}
 
 	@Override

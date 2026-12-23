@@ -8,9 +8,10 @@ import com.eagle.generate.IncrementEnum;
 import com.eagle.generate.SubscriptEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
-import com.eagle.math.EagleInteger;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.C.C_Variable;
+import com.eagle.programmar.C.Runtime.C_Runtime;
+import com.eagle.programmar.C.Runtime.C_Runtime.C_Lvalue;
 import com.eagle.programmar.C.Symbols.C_Identifier_Reference;
 import com.eagle.programmar.C.Terminals.C_PunctuationChoice;
 import com.eagle.tokens.AbstractToken;
@@ -31,30 +32,12 @@ public class C_PostIncrementVariable extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		AbstractToken which = var.firstId.getWhich();
-		if (!(which instanceof C_Identifier_Reference))
-		{
-			throw new RuntimeException("Unable to handle " + which + " now");
-		}
-		C_Identifier_Reference id = (C_Identifier_Reference) which;
-
-		EagleValue val = interpreter.findSymbol(id.getValue());
-		int prev = val.forceIntegerValue();
-		int curr;
-		switch (operator.getValue())
-		{
-		case "++":
-			curr = prev + 1;
-			break;
-		case "--":
-			curr = prev - 1;
-			break;
-		default:
-			throw new RuntimeException("Unexpected operator: " + operator);
-		}
-
-		interpreter.setSymbol(var, id.getValue(), new EagleInteger(curr));
-		interpreter.pushInt(prev);
+		C_Runtime runtime = C_Runtime.of(interpreter);
+		C_Lvalue target = runtime.lvalueOf(var, var);
+		EagleValue prev = target.get();
+		int delta = operator.getValue().equals("++") ? 1 : -1;
+		runtime.assign(target, C_Runtime.step(prev, delta));
+		interpreter.pushEagleValue(prev);
 	}
 
 	@Override

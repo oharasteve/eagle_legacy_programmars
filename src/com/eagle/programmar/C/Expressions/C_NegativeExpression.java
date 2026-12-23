@@ -7,10 +7,13 @@ import com.eagle.generate.EagleGenerator;
 import com.eagle.generate.NegativeEnum;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleInteger;
 import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator1Metrics;
 import com.eagle.programmar.C.C_Expression;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Terminals.C_PunctuationChoice;
+import com.eagle.tokens.PrecedenceOperator.AllowedPrecedence;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
 import com.eagle.tokens.interfaces.AbstractStatement;
@@ -23,7 +26,8 @@ public class C_NegativeExpression extends PrimaryOperator
 		implements EagleRunnable, EagleTransformableExpression
 {
 	public @S(10) C_PunctuationChoice operator = new C_PunctuationChoice("+", "-");
-	public @S(20) C_Expression expr;
+	public @S(20) C_Expression expr = new C_Expression(C_MultiplicativeExpression.class,
+			AllowedPrecedence.HIGHER); // -a * b is (-a) * b; (int) x + 1 is ((int) x) + 1
 
 	private @SKIP Operator1Metrics _metrics = null;
 
@@ -39,14 +43,14 @@ public class C_NegativeExpression extends PrimaryOperator
 		}
 		_metrics.operated(value.getType());
 
-		int val = value.forceIntegerValue();
 		switch (oper)
 		{
 		case "+":
-			interpreter.pushInt(val);
+			interpreter.pushEagleValue(C_Runtime.additive(new EagleInteger(0), "+", value));
 			break;
 		case "-":
-			interpreter.pushInt(-val);
+			if (value.isDouble()) interpreter.pushDouble(-value.forceDoubleValue()); // -0.0 stays -0.0
+			else interpreter.pushEagleValue(C_Runtime.additive(new EagleInteger(0), "-", value));
 			break;
 		default:
 			throw new RuntimeException("Unexpected negation operator: " + oper);

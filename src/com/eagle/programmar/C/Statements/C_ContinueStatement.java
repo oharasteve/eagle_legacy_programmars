@@ -3,13 +3,22 @@
 
 package com.eagle.programmar.C.Statements;
 
+import com.eagle.interpret.EagleInterpreter;
+import com.eagle.interpret.EagleRunnableWithResult;
 import com.eagle.programmar.C.Terminals.C_Keyword;
 import com.eagle.tokens.TokenSequence;
 import com.eagle.tokens.interfaces.AbstractStatement;
 import com.eagle.tokens.punctuation.PunctuationSemicolon;
 
-public class C_ContinueStatement extends TokenSequence implements AbstractStatement
+public class C_ContinueStatement extends TokenSequence
+		implements EagleRunnableWithResult, AbstractStatement
 {
 	public @S(10) @DOC("#The-continue-Statement") C_Keyword CONTINUE = new C_Keyword("continue");
 	public @S(20) PunctuationSemicolon semicolon;
+
+	@Override
+	public Eagle_Statement_Result interpretStatement(EagleInterpreter interpreter)
+	{
+		return Eagle_Statement_Result.CONTINUE;
+	}
 }

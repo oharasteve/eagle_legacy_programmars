@@ -3,10 +3,13 @@
 
 package com.eagle.programmar.C.Types;
 
+import com.eagle.interpret.EagleInterpreter;
+import com.eagle.interpret.EagleRunnable;
 import com.eagle.programmar.C.C_Expression;
 import com.eagle.programmar.C.C_FunctionAttributes;
 import com.eagle.programmar.C.C_Subscript;
 import com.eagle.programmar.C.C_Type;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Symbols.C_Field_Definition;
 import com.eagle.programmar.C.Symbols.C_Type_Definition;
 import com.eagle.programmar.C.Terminals.C_Comment;
@@ -26,6 +29,7 @@ import com.eagle.tokens.punctuation.PunctuationSemicolon;
 import com.eagle.tokens.punctuation.PunctuationStar;
 
 public class C_TypeStruct extends TokenSequence
+		implements EagleRunnable
 {
 	public @S(10) @OPT TokenList<C_Comment> comments;
 	public @S(20) C_Keyword STRUCT = new C_Keyword("struct");
@@ -86,5 +90,12 @@ public class C_TypeStruct extends TokenSequence
 				public @S(20) C_Expression expression;
 			}
 		}
+	}
+
+	// struct tag { ... }; only defines the tag
+	@Override
+	public void interpret(EagleInterpreter interpreter)
+	{
+		C_Runtime.of(interpreter).registerStruct(this);
 	}
 }

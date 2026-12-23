@@ -8,7 +8,9 @@ import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnableWithResult;
 import com.eagle.math.EagleValue;
 import com.eagle.programmar.C.C_Expression;
+import com.eagle.programmar.C.C_Function.C_Function_TypeAndName;
 import com.eagle.programmar.C.C_Function;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Terminals.C_Keyword;
 import com.eagle.tokens.AbstractToken;
 import com.eagle.tokens.TokenSequence;
@@ -41,13 +43,16 @@ public class C_ReturnStatement extends TokenSequence
 				if (parent instanceof C_Function)
 				{
 					C_Function func = (C_Function) parent;
-					func._returnMetrics.returned(val.getType());
+					// Converted to the type the function returns, as C does
+					C_Runtime runtime = C_Runtime.of(interpreter);
+					val = runtime.convert(val, runtime.returnType(func));
+					if (func._returnMetrics != null) func._returnMetrics.returned(val.getType());
 					break;
 				}
 				parent = parent.getParent();
 			}
 
-			interpreter.pushEagleValue(val);
+			C_Runtime.of(interpreter).setReturnValue(val);
 		}
 		return Eagle_Statement_Result.RETURN;
 	}
@@ -60,7 +65,21 @@ public class C_ReturnStatement extends TokenSequence
 		if (expression != null && expression.isPresent())
 		{
 			retExpr = transformer.transformExpression(generator, expression);
+
+			// Added on the shane branch, Dec 2026: main is translated as a function with no result,
+			// and return n from it is the program's exit status, as exit(n) is
+			if (inMain()) return generator.newExitStatement(retExpr, this);
 		}
 		return generator.newReturnStatement(retExpr, this);
+	}
+
+	private boolean inMain()
+	{
+		AbstractToken token = getParent();
+		while (token != null && !(token instanceof C_Function)) token = token.getParent();
+		if (token == null) return false;
+		AbstractToken which = ((C_Function) token).typeName.getWhich();
+		return which instanceof C_Function_TypeAndName
+				&& ((C_Function_TypeAndName) which).functionName.getValue().equals("main");
 	}
 }

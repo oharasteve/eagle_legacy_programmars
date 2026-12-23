@@ -6,7 +6,9 @@ package com.eagle.programmar.C.Functions;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.math.EagleValue;
 import com.eagle.programmar.C.C_Expression;
+import com.eagle.programmar.C.Runtime.C_Library;
 import com.eagle.programmar.C.Terminals.C_Keyword;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -29,8 +31,8 @@ public class C_StrDupFunction extends PrimaryOperator
 	@Override
 	public void interpret(EagleInterpreter interpreter)
 	{
-		String str = interpreter.getStrValue(expr);
-		interpreter.pushStr(str);
+		EagleValue string = interpreter.getEagleValue(expr);
+		interpreter.pushEagleValue(C_Library.call("strdup", C_Library.list(string)));
 	}
 
 	@Override

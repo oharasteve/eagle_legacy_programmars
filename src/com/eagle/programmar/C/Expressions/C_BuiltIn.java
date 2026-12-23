@@ -7,6 +7,7 @@ import com.eagle.generate.BuiltInEnum;
 import com.eagle.generate.EagleGenerator;
 import com.eagle.interpret.EagleInterpreter;
 import com.eagle.interpret.EagleRunnable;
+import com.eagle.programmar.C.Runtime.C_CharPointer;
 import com.eagle.programmar.C.Terminals.C_KeywordChoice;
 import com.eagle.tokens.PrimaryOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -32,8 +33,11 @@ public class C_BuiltIn extends PrimaryOperator
 		case "true":
 			interpreter.pushBool(true);
 			break;
+		case "NULL":
+			interpreter.pushEagleValue(C_CharPointer.NULL);
+			break;
 		default:
-			throw new RuntimeException("Can't handle BuiltIn's other than true/false: " + builtinConstant);
+			throw new RuntimeException("Can't handle BuiltIn's other than true/false/NULL: " + builtinConstant);
 		}
 	}
 

@@ -11,6 +11,7 @@ import com.eagle.math.EagleValue;
 import com.eagle.metrics.Operator2Metrics;
 import com.eagle.metrics.Operator2Metrics.Oper2Types;
 import com.eagle.programmar.C.C_Expression;
+import com.eagle.programmar.C.Runtime.C_Runtime;
 import com.eagle.programmar.C.Terminals.C_PunctuationChoice;
 import com.eagle.tokens.PrecedenceOperator;
 import com.eagle.tokens.interfaces.AbstractExpression;
@@ -42,21 +43,20 @@ public class C_RelationalExpression extends PrecedenceOperator
 		}
 		_metrics.operated(leftValue.getType(), rightValue.getType());
 
-		int leftInt = leftValue.forceIntegerValue();
-		int rightInt = rightValue.forceIntegerValue();
+		int compare = C_Runtime.compare(leftValue, rightValue);
 		switch (oper)
 		{
 		case "<":
-			interpreter.pushBool(leftInt < rightInt);
+			interpreter.pushBool(compare < 0);
 			return;
 		case "<=":
-			interpreter.pushBool(leftInt <= rightInt);
+			interpreter.pushBool(compare <= 0);
 			return;
 		case ">":
-			interpreter.pushBool(leftInt > rightInt);
+			interpreter.pushBool(compare > 0);
 			return;
 		case ">=":
-			interpreter.pushBool(leftInt >= rightInt);
+			interpreter.pushBool(compare >= 0);
 			return;
 		}
 		throw new RuntimeException("Unexpected relational operator: " + oper);
