@@ -1279,7 +1279,7 @@ public class Rust_Generator
 	{
 		if (value.getWhich() instanceof Rust_Literal) return Rust_ToStringMethod.generateString(TypeEnum.STRING, value, null);
 		if (value.getWhich() instanceof Rust_VariableExpression) return method(value, "to_owned", null);
-		if (value.getWhich() instanceof Rust_GeneratedText && ((Rust_GeneratedText) value.getWhich()).getValue().equals("self")) return method(value, "clone", null);
+		if (isThis(value)) return method(value, "clone", null);
 		return value;
 	}
 
@@ -2291,7 +2291,14 @@ public class Rust_Generator
 	{
 		_needSupport = true;
 		_library.need("Same");
-		return call("is_same", source, Rust_BorrowExpression.generateBorrow(parens(left), source), Rust_BorrowExpression.generateBorrow(parens(right), source));
+		return call("is_same", source, isThis(left) ? left : Rust_BorrowExpression.generateBorrow(parens(left), source),
+				isThis(right) ? right : Rust_BorrowExpression.generateBorrow(parens(right), source));
+	}
+
+	/** self, which is a reference already */
+	private static boolean isThis(Rust_Expression value)
+	{
+		return value.getWhich() instanceof Rust_GeneratedText && ((Rust_GeneratedText) value.getWhich()).getValue().equals("self");
 	}
 
 	@Override
