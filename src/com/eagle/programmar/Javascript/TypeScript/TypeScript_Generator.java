@@ -204,6 +204,8 @@ public class TypeScript_Generator
 			Javascript_Expression callMain = newMethodInvocation(newVariable(mainName()), mainArgs, null, null);
 			_program.elements.addToken(Javascript_Program.generateTopElement(newExpressionStatement(callMain, null)));
 		}
+		// A module, so that a class of the program called Record or File is not taken for the one TypeScript knows
+		if (!_classes.isEmpty()) _program.elements.addToken(Javascript_Program.generateTopElement(new TS_GeneratedText("\nexport {};\n")));
 		return _program;
 	}
 
