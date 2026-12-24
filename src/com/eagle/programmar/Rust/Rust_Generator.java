@@ -2214,15 +2214,16 @@ public class Rust_Generator
 		return newExpressionStatement(call("set_global", source, textExpression("&" + name.toUpperCase()), own(value)), source);
 	}
 
-	// An error made in a function value has nowhere to go
-	private static Rust_Expression cannotThrow(Rust_Expression value)
+	// Then the function value gives a Result, and the sort stops at the first error
+	private static boolean canThrow(Rust_Expression value)
 	{
+		boolean[] found = { false };
 		walk(value, false, (token, inLoop) ->
 		{
-			if (token instanceof Rust_Tried) throw new RuntimeException("The Rust_Generator cannot sort by something that can throw");
+			found[0] |= token instanceof Rust_Tried;
 			return true;
 		});
-		return value;
+		return found[0];
 	}
 
 	@Override
@@ -2230,8 +2231,9 @@ public class Rust_Generator
 	{
 		_library.need("Order");
 		Rust_Expression by = Rust_Closure.generateClosure(new ArrayList<String>(java.util.Arrays.asList(name)),
-				new ArrayList<Rust_Type>(java.util.Arrays.asList(element)), null, cannotThrow(own(key)), false, source);
-		return newExpressionStatement(method(list, "sort_by_key", source, by, textExpression(descending ? "true" : "false")), source);
+				new ArrayList<Rust_Type>(java.util.Arrays.asList(element)), null, canThrow(key) ? call("Ok::<_, Thrown>", source, own(key)) : own(key), false, source);
+		return newExpressionStatement(tried(canThrow(key), method(list, canThrow(key) ? "try_sort_by_key" : "sort_by_key", source, by,
+				textExpression(descending ? "true" : "false"))), source);
 	}
 
 	@Override
@@ -2239,8 +2241,8 @@ public class Rust_Generator
 	{
 		_library.need("Order");
 		Rust_Expression by = Rust_Closure.generateClosure(new ArrayList<String>(java.util.Arrays.asList(first, second)),
-				new ArrayList<Rust_Type>(java.util.Arrays.asList(element, element)), null, cannotThrow(order), false, source);
-		return newExpressionStatement(method(list, "sort_by_order", source, by), source);
+				new ArrayList<Rust_Type>(java.util.Arrays.asList(element, element)), null, canThrow(order) ? call("Ok::<_, Thrown>", source, order) : order, false, source);
+		return newExpressionStatement(tried(canThrow(order), method(list, canThrow(order) ? "try_sort_by_order" : "sort_by_order", source, by)), source);
 	}
 
 	@Override
